@@ -5,9 +5,51 @@ if SERVER then return end
 local session = vrmod.state.session
 local convars = vrmod.GetConvars()
 
+local icons = {
+	vrmod_ui_haptics = "transmit",
+	vrmod_ui_sounds = "sound",
+	vrmod_menu_position = "application_double",
+	vrmod_quickmenu = "arrow_out",
+	vrmod_focushint = "information",
+	vrmod_analogwalk = "joystick",
+	vrmod_smoothturn = "arrow_rotate_clockwise",
+	vrmod_controlleroriented = "arrow_right",
+	vrmod_climbing = "arrow_up",
+	vrmod_doors = "door",
+	vrmod_smoothturnrate = "time",
+	vrmod_crouchthreshold = "arrow_down",
+	vrmod_height = "user",
+	vrmod_heightmenu = "user_go",
+	vrmod_seated = "user_gray",
+	vrmod_seatedoffset = "arrow_down",
+	vrmod_hud = "monitor",
+	vrmod_hudscale = "zoom",
+	vrmod_huddistance = "arrow_out",
+	vrmod_hudcurve = "contrast",
+	vrmod_postprocess = "color_wheel",
+	vrmod_flashlight_attachment = "lightbulb",
+	vrmod_hand_kills = "bomb",
+	vrmod_hand_notices = "bell",
+	vrmod_tooltips = "comment",
+	vrmod_hand_size = "zoom",
+	vrmod_hand_dim = "eye",
+	vrmod_floatinghands = "cut",
+	vrmod_useworldmodels = "gun",
+	vrmod_laserpointer = "bullet_red",
+	vrmod_althead = "user_edit",
+	vrmod_multicore = "lightning",
+	vrmod_desktopview = "monitor",
+	vrmod_use_sranipal = "emoticon_smile",
+	vrmod_autostart = "control_play_blue",
+	vrmod_menu_doubletap = "arrow_refresh",
+	vrmod_voicebubble = "comments",
+	vrmod_teleport_others = "group",
+}
+
 local order = 10
 local function Add(id, item)
 	item.page = "settings"
+	item.icon = item.icon or "icon16/"..(icons[id] or string.StartsWith(id, "vrmod_controlleroffset_") and "arrow_inout" or "wrench")..".png"
 	item.order = order
 	order = order + 1
 	vrmod.AddMenuItem(id, item)
@@ -15,6 +57,7 @@ end
 
 local function Toggle(cvar, title, group)
 	Add(cvar, { title = title, group = group,
+		visible = function() return ConVarExists(cvar) end, --climbing is only there in singleplayer
 		state = function() return GetConVar(cvar):GetBool() end,
 		func = function() RunConsoleCommand(cvar, GetConVar(cvar):GetBool() and "0" or "1") end,
 	})
@@ -40,6 +83,7 @@ Add("vrmod_menu_position", { title = "Reset menu position", group = "Menu", func
 end })
 
 Toggle("vrmod_quickmenu", "Hold menu button: quick menu", "Menu")
+Toggle("vrmod_menu_doubletap", "Menu button twice: last weapon", "Menu")
 Toggle("vrmod_focushint", "Tell when clicks don't work", "Menu")
 
 Toggle("vrmod_analogwalk", "Stick sets speed up to running", "Movement")
@@ -59,6 +103,8 @@ Toggle("vrmod_hud", "HUD", "View")
 Slider("vrmod_hudscale", "HUD size", "View", 0.01, 0.1, 0.005)
 Slider("vrmod_huddistance", "HUD distance", "View", 20, 150, 5)
 Slider("vrmod_hudcurve", "HUD curve", "View", 5, 120, 5)
+Toggle("vrmod_voicebubble", "Own speech bubble", "View")
+Toggle("vrmod_teleport_others", "Teleport beams of others", "View")
 Toggle("vrmod_postprocess", "Post processing", "View")
 Choice("vrmod_flashlight_attachment", "Flashlight", "View", 0, { "right hand", "left hand", "head" })
 

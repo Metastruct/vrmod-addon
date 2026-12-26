@@ -31,7 +31,7 @@ if SERVER then return end
 --		vrmod.AddMenuPage("my_addon", { title = "My addon", icon = "icon16/star.png", build = function(panel) end })
 --	end)
 --
---Fields that work for both: order (number, default 100), visible (function, hidden if it returns false).
+--Fields that work for both: icon, order (number, default 100), visible (function, hidden if it returns false).
 --Items also have: page ("home"), group (a heading above the items that share it), keepOpen (don't close the menu).
 --title can be a function if the text changes (not for sliders).
 --A page without build shows the items that were added to it.

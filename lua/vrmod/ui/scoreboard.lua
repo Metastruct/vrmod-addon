@@ -1,11 +1,14 @@
 if SERVER then return end
 
 --The scoreboard, shown while the microphone button is held. A short press switches the microphone.
---It works with every scoreboard that uses the hooks ScoreboardShow and ScoreboardHide and shows a panel.
+--Two fast presses open the chat, or close it. hook VRMod_MicrophoneDoubleTap(): return true to do something else.
+--The scoreboard works with every scoreboard that uses the hooks ScoreboardShow and ScoreboardHide and shows a panel.
 
 local session = vrmod.state.session
 
 local holdTime = 0.35
+local doubleTime = 0.35 --between letting go two times
+local lastTap, microphoneBefore = nil, false
 local shown = false
 
 local width, height = 1366, 768 --windows in vr, see popups.lua
@@ -80,7 +83,22 @@ function session.MicrophoneButton(pressed)
 		return
 	end
 	if timer.Exists("vrmod_scoreboard") then --let go before the scoreboard was shown
-		vrmod.SetMicrophone(not vrmod.IsMicrophoneOn())
+		if lastTap and RealTime()-lastTap < doubleTime then
+			lastTap = nil
+			if vrmod.IsMicrophoneOn() ~= microphoneBefore then
+				vrmod.SetMicrophone(microphoneBefore)
+			end
+			if hook.Run("VRMod_MicrophoneDoubleTap") ~= true then
+				if vrmod.IsChatOpen() then
+					vrmod.CloseChat()
+				else
+					vrmod.OpenChat()
+				end
+			end
+		else
+			lastTap, microphoneBefore = RealTime(), vrmod.IsMicrophoneOn()
+			vrmod.SetMicrophone(not microphoneBefore)
+		end
 	end
 	Hide()
 end

@@ -45,7 +45,7 @@ test("quick menu: moving the hand chooses, the axes turn with it, items and hook
 	H.startVR(a) H.settle(w)
 	local env, s, v = a.env, session(a), a.env.vrmod
 	local ran, items, selected, reached = {}, nil, nil, {}
-	for _, id in ipairs { "vrmod_flashlight", "vrmod_voice" } do s.quickMenuItems[id].func = function() ran[#ran + 1] = id end end
+	for _, id in ipairs { "vrmod_undo", "vrmod_noclip" } do s.quickMenuItems[id].func = function() ran[#ran + 1] = id end end
 	v.AddQuickMenuItem("mine", { title = "Mine", direction = "left", func = function() ran[#ran + 1] = "mine" end })
 	env.hook.Add("VRMod_BuildQuickMenu", "t", function(i) items = i end)
 	env.hook.Add("VRMod_DrawQuickMenu", "t", function(_, sel) selected = sel return true end)
@@ -59,8 +59,8 @@ test("quick menu: moving the hand chooses, the axes turn with it, items and hook
 		env.hook.GetTable().VRMod_PreRender.vrmod_quick_menu() selected = nil env.hook.Run("PostDrawTranslucentRenderables", false, false) return selected
 	end
 	local function try(move, turn, choose) s.QuickMenuOpen() local sel = to(move, turn) s.QuickMenuClose(choose ~= false) hand.pos, hand.ang = pos, ang return sel end
-	eq(try(env.Vector(0, 3, 0)), "left") eq(ran[1], "vrmod_flashlight", "the own item keeps its direction")
-	eq(try(env.Vector(0, 0, -3)), "down") eq(ran[2], "vrmod_voice") eq(try(env.Vector(0, 0.5, 1)), nil) eq(#ran, 2, "nothing in the middle")
+	eq(try(env.Vector(0, 3, 0)), "left") eq(ran[1], "vrmod_undo", "the own item keeps its direction")
+	eq(try(env.Vector(0, 0, -3)), "down") eq(ran[2], "vrmod_noclip") eq(try(env.Vector(0, 0.5, 1)), nil) eq(#ran, 2, "nothing in the middle")
 	for _, turn in ipairs { env.Angle(0, 0, 90), env.Angle(40, 0, 0), env.Angle(-20, 70, 30) } do eq(try(env.Vector(0, 3, 0), turn), "left", "the same gesture with the wrist turned") end
 	eq(#ran, 5) eq(try(env.Vector(), env.Angle(30, 40, 50)), nil, "turning alone chooses nothing") eq(try(env.Vector(0, 3, 0), nil, false), "left") eq(#ran, 5, "cancelled")
 	reached = {} s.QuickMenuOpen() to(env.Vector(0, 3, 0)) to(env.Vector(0, 3, 0)) to(env.Vector(0, 1.9, 0)) eq(#reached, 1, "no flicker at the limit") to(env.Vector()) to(env.Vector(0, 0, 3)) s.QuickMenuClose(false) eq(table.concat(reached, " "), "left middle up")
@@ -133,7 +133,7 @@ test("menu: the mute button switches the microphone, leaving vr turns it off", n
 	H.startVR(a)
 	local calls, granted = {}, false
 	a.env.permissions.IsGranted = function() return granted end a.env.permissions.EnableVoiceChat = function(on) calls[#calls + 1] = on end
-	local function tap() H.press(a, "boolean_mute", true) H.press(a, "boolean_mute", false) return a.env.vrmod.IsMicrophoneOn() end
+	local function tap() w:step(60) H.press(a, "boolean_mute", true) H.press(a, "boolean_mute", false) return a.env.vrmod.IsMicrophoneOn() end
 	eq(tap(), false, "not allowed yet") granted = true
 	eq(tap(), true) eq(calls[#calls], true) eq(tap(), false) eq(calls[#calls], false)
 	tap() H.stopVR(a) eq(a.env.vrmod.IsMicrophoneOn(), false) eq(calls[#calls], false)
@@ -341,4 +341,127 @@ test("chat: the window of an addon that the player closed is not closed again", 
 	env.hook.Add("VRMod_OpenChat", "t", function() return panel end) env.hook.Add("VRMod_CloseChat", "t", function() closed = closed + 1 end)
 	env.vrmod.OpenChat() eq(env.vrmod.IsChatOpen() and true, true) valid = false H.stopVR(a) eq(closed, 0)
 	valid = true H.startVR(a) H.settle(w) env.vrmod.OpenChat() env.vrmod.CloseChat() eq(closed, 1)
+end)
+
+test("physgun: the stick of the same hand moves the object, grip freezes it and lets go", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s = a.env, session(a)
+	local sent = {} local E = env.FindMetaTable("Player") E.ConCommand = function(_, c) sent[#sent + 1] = c end
+	local function count(c) local n = 0 for _, x in ipairs(sent) do if x == c then n = n + 1 end end return n end
+	local wep = { IsValid = function() return true end, GetClass = function() return "weapon_physgun" end }
+	local P = env.FindMetaTable("Player") local get = P.GetActiveWeapon P.GetActiveWeapon = function() return wep end
+	local hooks, sv = env.hook.GetTable(), w.sv
+	local now = 50 env.RealTime = function() return now end
+	local buttons, wheel, mouse
+	local function cmd(b, n) buttons, wheel, mouse = b, 0, nil hooks.CreateMove.vrmod_physgun({ GetButtons = function() return buttons end, SetButtons = function(_, x) buttons = x end,
+		CommandNumber = function() return n or 1 end, SetMouseWheel = function(_, x) wheel = x end, SetMouseX = function(_, x) mouse = x end, SetMouseY = function() end }) end
+	local function has(b) return bit.band(buttons, b) ~= 0 end
+	local function input(changes) s.changedInputs = changes for k, v in pairs(changes) do s.input[k] = v end for k, v in pairs(changes) do env.hook.Run("VRMod_Input", k, v) end hooks.VRMod_PreRender.vrmod_physgun() end
+	local svply for _, p in ipairs(sv.env.player.GetAll()) do svply = p end
+	local prop = w:prop(H.V(50, 0, 50))
+	local function grab() input { boolean_primaryfire = true } sv.env.hook.Run("OnPhysgunPickup", svply, sv:ent(prop)) for i = 1, 5 do w:step(1) end s.input.boolean_primaryfire = true end
+	eq(s.GetPhysgunTarget(), nil) grab() ok(s.GetPhysgunTarget(), "held")
+	local function push(x, y) s.input.vector2_smoothturn = env.Vector(x, y, 0) local sum = 0 for i = 1, 60 do cmd(env.IN_ATTACK) sum = sum + wheel end return sum end
+	s.menuFocus = "x" eq(push(0, 1), 0, "scrolls the menu") input { boolean_right_pickup = true } ok(s.GetPhysgunTarget(), "grip moves the menu") input { boolean_right_pickup = false } s.menuFocus = false
+	ok(push(0, 1) > 5) ok(push(0, -1) < -5) eq(push(0, 0.1), 0, "a worn stick") eq(push(1, 0.5), 0, "turning") ok(push(0, 0.6) < push(0, 1)) push(0, 0) cmd(0, 0) eq(wheel, 0)
+	input { boolean_secondaryfire = true } eq(count("+attack2"), 0, "the stick doesn't fire") input { boolean_secondaryfire = false }
+	input { boolean_left_pickup = true, boolean_use = true } eq(count("+use"), 1) eq(s.IsPhysgunRotating(), true) s.input.vector2_walkdirection = env.Vector(1, 0, 0) cmd(env.IN_ATTACK) eq(mouse, 50, "turns it")
+	input { boolean_left_pickup = false, boolean_use = false } eq(count("-use"), 1) ok(s.GetPhysgunTarget())
+	input { boolean_right_pickup = true, boolean_use = true } eq(count("+use"), 1, "grip only freezes") cmd(env.IN_ATTACK) ok(has(env.IN_ATTACK) and has(env.IN_ATTACK2), "freezes")
+	now = now + 0.2 cmd(env.IN_ATTACK) eq(has(env.IN_ATTACK), false, "lets go") eq(has(env.IN_ATTACK2), false) eq(s.GetPhysgunTarget(), nil)
+	input { boolean_right_pickup = false, boolean_use = false } cmd(env.IN_ATTACK) eq(has(env.IN_ATTACK), false, "until the trigger is up")
+	input { boolean_primaryfire = false } cmd(env.IN_ATTACK) eq(has(env.IN_ATTACK), true, "works again") input { boolean_use = true } eq(count("+use"), 2) input { boolean_use = false }
+	grab() ok(s.GetPhysgunTarget()) sv.env.hook.Run("PhysgunDrop", svply, sv:ent(prop)) for i = 1, 5 do w:step(1) end s.input.boolean_primaryfire = true eq(s.GetPhysgunTarget(), nil, "dropped")
+	grab() input { boolean_use = true } cmd(env.IN_ATTACK) ok(has(env.IN_ATTACK2), "controllers with only use on the grip") P.GetActiveWeapon = get
+end)
+
+test("object menu: only with the tool gun or physgun while pointing at something", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s, class, hit, opened, x = a.env, session(a), "gmod_tool", true, nil, nil
+	local thing = { IsValid = function() return true end }
+	env.properties = { GetHovered = function() if hit then return thing, "trace" end end, OpenEntityMenu = function(e, tr) opened = e == thing and tr x = env.gui.MouseX() end }
+	env.FindMetaTable("Player").GetActiveWeapon = function() return { IsValid = function() return true end, GetClass = function() return class end } end
+	local item = s.quickMenuItems.vrmod_object
+	eq(item.visible(), true) item.func() eq(opened, "trace") eq(x, 560)
+	class = "weapon_physcannon" eq(item.visible() or false, false, "not the gravity gun") class = "weapon_physgun" eq(item.visible(), true) hit = false eq(item.visible() or false, false)
+end)
+
+test("double tap: menu button gives the last weapon or the hook, mute opens the chat", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, open, v = a.env, a.env.VRUtilIsMenuOpen, a.env.vrmod
+	local function tap(b) H.press(a, b, true) H.press(a, b, false) end
+	local function weapon(n) return { n = n, IsValid = function() return true end, GetOwner = function() return env.LocalPlayer() end, GetClass = function() return n end } end
+	local pistol, crowbar = weapon("pistol"), weapon("crowbar") local active, chosen = pistol, nil
+	local P = env.FindMetaTable("Player") local get = P.GetActiveWeapon P.GetActiveWeapon = function() return active end env.input.SelectWeapon = function(x) chosen = x.n end
+	local update = env.hook.GetTable().VRMod_PreRender.vrmod_menu_button update() active = crowbar update()
+	tap("boolean_spawnmenu") eq(open("mainmenu"), true) tap("boolean_spawnmenu") eq(open("mainmenu"), false, "closed again") eq(chosen, "pistol")
+	tap("boolean_spawnmenu") eq(open("mainmenu"), true, "the third is a single one") w:step(60) tap("boolean_spawnmenu") eq(open("mainmenu"), false)
+	w:step(60) local ran = 0 chosen = nil env.hook.Add("VRMod_MenuDoubleTap", "t", function() ran = ran + 1 return true end) tap("boolean_spawnmenu") tap("boolean_spawnmenu") eq(ran, 1) eq(chosen, nil) eq(open("mainmenu"), false)
+	env.hook.Remove("VRMod_MenuDoubleTap", "t") env.RunConsoleCommand("vrmod_menu_doubletap", "0") w:step(60) tap("boolean_spawnmenu") tap("boolean_spawnmenu") eq(chosen, nil) eq(open("mainmenu"), false) P.GetActiveWeapon = get
+	env.permissions.IsGranted = function() return true end env.permissions.EnableVoiceChat = function() end
+	tap("boolean_mute") eq(v.IsMicrophoneOn(), true) tap("boolean_mute") eq(v.IsMicrophoneOn(), false, "as it was before") eq(v.IsChatOpen(), true) w:step(60) tap("boolean_mute") tap("boolean_mute") eq(v.IsChatOpen(), false) w:step(60)
+	env.hook.Add("VRMod_MicrophoneDoubleTap", "t", function() ran = ran + 1 return true end) tap("boolean_mute") tap("boolean_mute") eq(ran, 2) eq(v.IsChatOpen(), false)
+end)
+
+test("quick menu: hooks change, hide and replace items, the custom place", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s, v, hook, items = a.env, session(a), a.env.vrmod, a.env.hook, nil
+	hook.Add("VRMod_BuildQuickMenu", "t", function(i) items = i end)
+	local function build() s.QuickMenuOpen() s.QuickMenuClose(false) return items end
+	eq(build().back.id, "vrmod_custom") items.back.func() eq(env.VRUtilIsMenuOpen("mainmenu"), true, "opens the page") s.MenuClose() w:step(2)
+	hook.Add("VRMod_QuickMenuCustom", "t", function(c) c.mine = { title = "Mine" } end) env.RunConsoleCommand("vrmod_quickmenu_custom", "mine") w:step(2) eq(build().back.title, "Mine")
+	env.RunConsoleCommand("vrmod_quickmenu_custom", "flashlight") w:step(2) eq(build().back.title, "Flashlight")
+	v.AddQuickMenuItem("none", function() end) v.AddQuickMenuItem("broken", { visible = function() error("x") end }) env.ErrorNoHalt = function() end eq(build().up.id, "vrmod_spawnmenu") v.RemoveQuickMenuItem("none") v.RemoveQuickMenuItem("broken")
+	hook.Add("VRMod_QuickMenuItem", "t", function(id) if id == "vrmod_noclip" then return false end if id == "vrmod_undo" then return { title = "X" } end end)
+	eq(build().down, nil) eq(items.left.title, "X") eq(s.quickMenuItems.vrmod_undo.title, "Undo", "the original stays") hook.Remove("VRMod_QuickMenuItem", "t")
+	for i = 1, 6 do v.AddQuickMenuItem("full" .. i, { title = "full" }) end build() for d, i in pairs(items) do ok(i.id ~= "vrmod_custom", "gives its place away") end for i = 1, 6 do v.RemoveQuickMenuItem("full" .. i) end
+	local ran, chosen = 0, nil s.quickMenuItems.vrmod_undo.func = function() ran = ran + 1 end
+	local hand = s.tracking.pose_righthand local pos = hand.pos
+	local function choose() s.QuickMenuOpen() hand.pos = pos + env.LocalToWorld(env.Vector(0, 3, 0), env.Angle(), env.Vector(), hand.ang) hook.GetTable().VRMod_PreRender.vrmod_quick_menu() s.QuickMenuClose(true) hand.pos = pos end
+	choose() eq(ran, 1) hook.Add("VRMod_QuickMenuChosen", "t", function(id, _, d) chosen = id .. d return true end) choose() eq(ran, 1) eq(chosen, "vrmod_undoleft")
+end)
+
+test("teleport: others see the beam, hooks and noclip decide, limits stay", new, function(t)
+	local w = t:world() local a, b = H.players(w, "alice", "bob")
+	H.startVR(a) H.settle(w)
+	local env, sv = a.env, w.sv.env
+	local svply for _, p in ipairs(sv.player.GetAll()) do if p:Nick() == "alice" then svply = p end end ok(svply)
+	local s, seen, noclip, moved = session(a), {}, true, nil
+	local clock = 0 sv.SysTime = function() clock = clock + 2 return clock end -- no limit per second here
+	sv.hook.Add("PlayerNoClip", "t", function() if not noclip then return false end end) sv.hook.Add("VRMod_Teleported", "t", function(_, _, to, kind) moved = kind end)
+	b.env.hook.Add("VRMod_TeleportAim", "t", function(p, on, allowed) seen[#seen + 1] = p:Nick() .. " " .. tostring(on) .. " " .. tostring(allowed) end)
+	for _, c in ipairs { a, b } do c.env.util.TraceLine = function(x) local hit = x.endpos.z < 0 return { Hit = hit, HitPos = c.env.Vector(x.endpos.x, x.endpos.y, 0), HitNormal = c.env.Vector(0, 0, 1) } end end
+	local drawn = {} for _, c in ipairs { a, b } do c.env.hook.Add("VRMod_DrawTeleport", "t", function(p, points, hit, _, allowed) drawn[c] = { p:Nick(), #points, hit, allowed } return true end) end
+	local ents = {} for _, c in ipairs { a, b } do local make = c.env.ClientsideModel c.env.ClientsideModel = function(...) local e = make(...) ents[c] = e return e end end
+	local function aim() moved = nil H.press(a, "boolean_chat", true) for i = 1, 8 do w:step(1) end end
+	local function release() H.press(a, "boolean_chat", false) for i = 1, 8 do w:step(1) end return moved end
+	aim() eq(seen[1], "alice true true") ok(ents[b], "bob has a beam") ents[a].RenderOverride(ents[a]) ents[b].RenderOverride(ents[b]) eq(drawn[a][4], true) eq(drawn[b][1], "alice") eq(drawn[b][4], true) eq(drawn[b][2], 17) ok(drawn[a][3]:Distance(drawn[b][3]) < 30, "the same place")
+	eq(release(), "beam") eq(seen[2], "alice false false")
+	noclip = false aim() eq(seen[3], "alice true false") eq(release(), nil, "no noclip, no teleport")
+	sv.hook.Add("CanPlayerTeleport", "t", function() return true end) aim() eq(release(), "beam", "the hook decides first")
+	local far = sv.Vector(9000, 0, 0) eq(sv.vrmod.CanTeleport(svply, far), false, "limits stay") eq(sv.vrmod.Teleport(svply, far), false)
+	sv.hook.Add("VRMod_CanTeleport", "t", function() return false end) eq(sv.vrmod.CanTeleport(svply, svply:GetPos()), false, "a no wins") sv.hook.Remove("CanPlayerTeleport", "t") sv.hook.Add("VRMod_CanTeleport", "t", function() return true end) eq(sv.vrmod.CanTeleport(svply, svply:GetPos()), false, "the old hook gives no permission") sv.hook.Remove("VRMod_CanTeleport", "t")
+	eq(sv.vrmod.CanTeleport(svply, svply:GetPos(), "ladder"), true, "ladders don't need noclip")
+	sv.util.TraceLine = function(x) local hit = x.endpos.z < 0 return { Hit = hit, HitPos = sv.Vector(x.endpos.x, x.endpos.y, 0), HitNormal = sv.Vector(0, 0, 1) } end
+	local pad = false sv.hook.Add("CanPlayerTeleport", "t", function(_, pos) return pad end) seen = {} aim() eq(seen[1], "alice true false") pad = true for i = 1, 20 do w:step(1) end eq(seen[2], "alice true true", "asked for the place the hand points at") ents[b].RenderOverride(ents[b]) eq(drawn[b][4], true) eq(release(), "beam") sv.hook.Remove("CanPlayerTeleport", "t")
+	noclip = true env.hook.Add("CanPlayerTeleport", "t", function() return false end) aim() eq(release(), nil, "red on the client") env.hook.Remove("CanPlayerTeleport", "t")
+	aim() local n = #seen H.stopVR(a) for i = 1, 8 do w:step(1) end eq(seen[n + 1], "alice false false", "gone after leaving vr")
+end)
+
+test("voice bubble: off by default, level only with loopback, own voice is silent meanwhile", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	local env = a.env local loop, volume, scale = false, 0.3, 1
+	local get = env.GetConVar env.GetConVar = function(n) if n == "voice_loopback" then return { GetBool = function() return loop end } end return get(n) end
+	local P = env.FindMetaTable("Player") P.VoiceVolume = function() return volume end P.SetVoiceVolumeScale = function(_, x) scale = x end
+	env.permissions.IsGranted = function() return true end env.permissions.EnableVoiceChat = function() end
+	H.startVR(a) H.settle(w) env.vrmod.SetMicrophone(true)
+	local s, drawn = session(a), {} env.hook.Add("VRMod_DrawVoiceBubble", "t", function(_, level, _, _, view) drawn[#drawn + 1] = { level, view } return true end)
+	local function frame(mirror) drawn = {} env.EyePos = function() return mirror and env.Vector(9, 9, 9) or s.view.origin end for i = 1, 30 do env.hook.GetTable().VRMod_PreRender.vrmod_voice_bubble() end env.hook.GetTable().PostDrawTranslucentRenderables.vrmod_voice_bubble(false, false) return drawn[1] end
+	eq(frame(), nil) env.RunConsoleCommand("vrmod_voicebubble", "1") w:step(2)
+	eq(frame()[1], nil, "level not known") eq(frame()[2], true) eq(scale, 1) eq(frame(true)[2], false)
+	loop = true ok(frame()[1] > 0.3) eq(scale, 0) volume = 0 frame() frame() frame() eq(frame(), nil, "silent, no bubble") env.vrmod.SetMicrophone(false) frame() eq(scale, 1)
 end)

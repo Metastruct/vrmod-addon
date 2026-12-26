@@ -84,7 +84,7 @@ session.MenuButton = Button
 session.menuColors = { back = colBack, side = colSide, tile = colTile, text = colText, dim = colDim }
 
 --slider = { convar, min, max, step, onChange, noDrag }, see menu_api.lua. Drag it, or use the buttons for single steps
-local function Slider(parent, title, slider)
+local function Slider(parent, title, slider, icon)
 	local cvar = GetConVar(slider.convar)
 	local decimals = slider.step < 0.01 and 3 or slider.step < 1 and 1 or 0
 	local function Set(value)
@@ -96,9 +96,15 @@ local function Slider(parent, title, slider)
 		end
 	end
 	local panel = vgui.Create("DPanel", parent)
+	icon = Icon(icon)
 	function panel:Paint(w, h)
 		draw.RoundedBox(8, 0, 0, w, h, colTile)
-		draw.SimpleText(title, "vrmod_menu_text", 14, h/2, colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		if icon then
+			surface.SetDrawColor(255,255,255,255)
+			surface.SetMaterial(icon)
+			surface.DrawTexturedRect(14, h/2-12, 24, 24)
+		end
+		draw.SimpleText(title, "vrmod_menu_text", icon and 50 or 14, h/2, colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		draw.SimpleText(string.format("%."..decimals.."f", cvar:GetFloat()), "vrmod_menu_text", w*0.46, h/2, colText, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 	end
 	local minus = Button(panel, "-", nil, function() Set(cvar:GetFloat() - slider.step) end)
@@ -181,7 +187,7 @@ local function BuildItems(parent, pageId)
 			local data = item.data
 			if data.slider then
 				row = nil
-				local panel = Try(item.id, Slider, scroll, data.title or item.id, data.slider)
+				local panel = Try(item.id, Slider, scroll, data.title or item.id, data.slider, data.icon)
 				if panel then
 					panel:SetTall(52)
 					panel:Dock(TOP)
@@ -350,8 +356,17 @@ function session.PlaceMenu(width, height, scale, centerPos, centerAng)
 	return WorldToLocal(pos, ang, session.origin, session.originAngle)
 end
 
-function session.MenuOpen()
-	if VRUtilIsMenuOpen(menuUid) or not session.tracking.hmd then return end
+--page: its id, or nil for the last one
+function session.MenuOpen(page)
+	if not session.tracking.hmd then return end
+	currentPage = page or currentPage
+	if VRUtilIsMenuOpen(menuUid) then
+		if page then
+			ShowPage(page)
+		end
+		return
+	end
+	vrmod.CloseChat()
 	hook.Run("VRMod_BuildMenu")
 	local panel = CreateMenu()
 	

@@ -1,104 +1,5 @@
---******************************************************************************************************************************
 local session, players = vrmod.state.session, vrmod.state.players
 
-local cv_allowtp = CreateConVar("vrmod_allow_teleport", "1", FCVAR_REPLICATED)
-if SERVER then 
-	util.AddNetworkString("vrmod_teleport")
-	local function checkTeleport(ply,newpos)
-		if not cv_allowtp:GetBool() then return end
-		if not players[ply] then return end
-		if hook.Run("PlayerNoClip", ply, true) == false then return end -- TODO: implement trace based locomotion checking, HL:A Style
-
-		if ULib and ULib.ucl.query( ply, "ulx noclip" ) == false then
-			return
-		end
-		if hook.Run("VRMod_CanTeleport", ply, newpos) == false then return end
-		return true
-
-	end
-	vrmod.NetReceiveLimited("vrmod_teleport",2,200,function(len, ply)
-		local newpos = net.ReadVector()
-		if not checkTeleport(ply,newpos) then
-			ply:EmitSound'buttons/button10.wav'
-			ply:ChatPrint("Teleport location too far or not in world")
-			return
-		end
-		ply:SetPos(newpos)
-	end)
-	hook.Add("VRMod_CanTeleport", "vrmod",function( ply, pos )
-		if not ply:TestPVS(pos) then return false,'pvs too far' end
-		if not util.IsInWorld(pos) then return false,'not in world' end
-		if ply:GetPos():Distance(pos) > 2048 then return false,'distance too far' end
-	end)
-
-	return
-end
-local tpBeamMatrices, tpBeamEnt, tpBeamHitPos = {}, nil, nil
-for i = 1,17 do tpBeamMatrices[i] = Matrix() end
-hook.Add("VRMod_Input","teleport",function( action, pressed )
-	if action == "boolean_chat" and not LocalPlayer():InVehicle() then
-		if pressed then
-			local modelpath = file.Exists("models/vrmod/tpbeam.mdl",'GAME') and "models/vrmod/tpbeam.mdl" or "models/editor/playerstart.mdl"
-			tpBeamEnt = ClientsideModel(modelpath)
-			tpBeamEnt:SetRenderMode(RENDERMODE_TRANSCOLOR)
-			tpBeamEnt.RenderOverride = function(self)
-				render.SuppressEngineLighting(true)
-				self:SetupBones()
-				for i = 1,17 do
-					self:SetBoneMatrix(i-1, tpBeamMatrices[i])
-				end
-				self:DrawModel()
-				render.SetColorModulation(1,1,1)
-				render.SuppressEngineLighting(false)
-			end
-			hook.Add("VRMod_PreRender","teleport",function()
-				local controllerPos, controllerDir = session.tracking.pose_lefthand.pos, session.tracking.pose_lefthand.ang:Forward()
-				prevPos = controllerPos
-				local hit = false
-				for i=2,17 do
-					local d = i-1
-					local nextPos = controllerPos+controllerDir*50*d+Vector(0,0,-d*d*3)
-					local v = nextPos-prevPos
-					if not hit then
-						local tr = util.TraceLine({start=prevPos, endpos = prevPos+v, filter = LocalPlayer()})
-						hit = tr.Hit
-						if hit then
-							tpBeamMatrices[1] = Matrix()
-							tpBeamMatrices[1]:Translate(tr.HitPos+tr.HitNormal)
-							tpBeamMatrices[1]:Rotate(tr.HitNormal:Angle()+Angle(90,0,90))
-							if tr.HitNormal.z < 0.7 then
-								tpBeamMatrices[1]:Scale(Vector(0.5,0.5,0.5))
-								tpBeamEnt:SetColor(Color(255,100,100,150))
-								tpBeamHitPos = nil
-							else
-								tpBeamEnt:SetColor(Color(100,255,100,150))
-								tpBeamHitPos = tr.HitPos
-							end
-							tpBeamEnt:SetPos(tr.HitPos)
-						end
-					end
-					tpBeamMatrices[i] = Matrix()
-					tpBeamMatrices[i]:Translate(prevPos+v*0.5)
-					tpBeamMatrices[i]:Rotate(v:Angle()+Angle(-90,0,0))
-					tpBeamMatrices[i]:Scale(Vector(0.5,0.5,v:Length()))
-					prevPos = nextPos
-				end
-				if not hit then
-					tpBeamEnt:SetColor(Color(0,0,0,0))
-					tpBeamHitPos = nil
-				end
-			end)
-		else
-			if tpBeamEnt:IsValid() then tpBeamEnt:Remove() end
-			hook.Remove("VRMod_PreRender","teleport")
-			if tpBeamHitPos then
-				net.Start("vrmod_teleport") net.WriteVector(tpBeamHitPos) net.SendToServer()
-			end
-		end
-	end
-end)
-
---******************************************************************************************************************************
 if SERVER then return end
 
 
@@ -165,7 +66,7 @@ local function start()
 		end
 		local plyPos = ply:GetPos()
 		local stick = session.input.vector2_smoothturn
-		local scrolling = session.menuFocus and math.abs(stick.y) > math.abs(stick.x)
+		local scrolling = (session.menuFocus or session.GetPhysgunTarget()) and math.abs(stick.y) > math.abs(stick.x)
 		local turnAmount = scrolling and 0 or convarValues.smoothTurn and -stick.x * convarValues.smoothTurnRate * RealFrameTime() or session.changedInputs.boolean_turnright and -30 or session.changedInputs.boolean_turnleft and 30 or 0
 		if turnAmount ~= 0 then
 			session.origin = LocalToWorld( session.origin-plyPos, zeroAng, plyPos, Angle(0,turnAmount,0) )
@@ -212,18 +113,18 @@ local function start()
 		local viewAngles = session.currentvmi and session.currentvmi.wrongMuzzleAng and session.tracking.pose_righthand.ang or session.viewModelMuzzle and session.viewModelMuzzle.Ang or session.tracking.hmd.ang
 		viewAngles = viewAngles:Forward():Angle()
 		cmd:SetViewAngles(viewAngles)
+		local stick = session.IsPhysgunRotating() and zeroVec or session.input.vector2_walkdirection
 		--noclip behaviour
 		if moveType == MOVETYPE_NOCLIP then
-			cmd:SetForwardMove( math.abs(session.input.vector2_walkdirection.y) > 0.5 and session.input.vector2_walkdirection.y or 0 )
-			cmd:SetSideMove( math.abs(session.input.vector2_walkdirection.x) > 0.5 and session.input.vector2_walkdirection.x or 0 )
+			cmd:SetForwardMove( math.abs(stick.y) > 0.5 and stick.y or 0 )
+			cmd:SetSideMove( math.abs(stick.x) > 0.5 and stick.x or 0 )
 			originVelocity = ply:GetVelocity()
-			if convarValues.analogWalk and StickAmount(session.input.vector2_walkdirection) > walkUntil and bit.band(cmd:GetButtons(), IN_USE) == 0 then
+			if convarValues.analogWalk and StickAmount(stick) > walkUntil and bit.band(cmd:GetButtons(), IN_USE) == 0 then
 				cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_SPEED))
 			end
 			return
 		end
 		--
-		local stick = session.input.vector2_walkdirection
 		local stickMove
 		if convarValues.analogWalk then
 			local distance = math.sqrt(stick.x*stick.x + stick.y*stick.y)
@@ -268,8 +169,6 @@ local function stop()
 	hook.Remove("CreateMove","vrmod_locomotion")
 	hook.Remove("PreRender","vrmod_locomotion")
 	--
-	hook.Remove("VRMod_PreRender","teleport")
-	if IsValid(tpBeamEnt) then tpBeamEnt:Remove() end
 	vrmod.RemoveInGameMenuItem("Reset Vehicle View")
 end
 

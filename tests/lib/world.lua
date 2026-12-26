@@ -954,6 +954,7 @@ function W:clientLibs(r)
 	env.ScrW, env.ScrH = function() return 1920 end, function() return 1080 end
 	env.EyePos = function() return V(r.eyePos or V()) end
 	env.EyeAngles = function() return A(r.eyeAng or A()) end
+	env.ProtectedCall = function(f, ...) f(...) return true end
 	env.ClientsideModel = function(m) return r:clientside(m) end
 	env.ents.CreateClientProp = function(m) return r:clientside(m) end
 	local function material(n) return newPanel("Material:" .. tostring(n)) end
@@ -1266,7 +1267,7 @@ function W:runTimers(r)
 	end
 end
 
-local cmdMeta = {}
+local cmdMeta = { CommandNumber = function() return 1 end }
 cmdMeta.__index = function(t, k)
 	if cmdMeta[k] then return cmdMeta[k] end
 	local g = k:match("^Get(.*)") if g then return function(s) return rawget(s, "_" .. g) or 0 end end

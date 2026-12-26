@@ -7,10 +7,11 @@ if SERVER then return end
 	The axes always turn with the hand, so "up" is the same gesture however the wrist is held, and every direction
 	has its own notes and vibration: it works without looking.
 
-	vrmod.AddQuickMenuItem(id, item)	an item with the same id is replaced
+	vrmod.AddQuickMenuItem(id, item)	an item with the same id is replaced. item is a table, or a function that returns it
 		title		text, or a function that returns it
 		icon		path of an image, for example "icon16/bug.png"
 		direction	"up", "down", "left", "right", "forward" or "back". Without it, or if it is taken: one that is free
+		spare		true: gives its place to another item that finds none
 		order		lower numbers choose their direction first, default 100
 		func		runs when it is chosen
 		visible		function, the item is only there when it returns true
@@ -18,7 +19,12 @@ if SERVER then return end
 		notes		pitches (100 is normal) that are played when it is reached, instead of those of the direction
 	vrmod.RemoveQuickMenuItem(id)
 
-	hook VRMod_BuildQuickMenu(items)	when it opens. items[direction] = item, change it as you like
+	hook VRMod_QuickMenuItem(id, item)	for every item when it opens. Return false to leave it out, or a table with the
+										fields to change, for example { title = "My undo", func = MyUndo }.
+										Items of vrmod: vrmod_spawnmenu, vrmod_contextmenu, vrmod_undo, vrmod_noclip,
+										vrmod_object, vrmod_custom, vrmod_gameui
+	hook VRMod_BuildQuickMenu(items)	after that. items[direction] = item, change it as you like. item.id is its id
+	hook VRMod_QuickMenuChosen(id, item, direction)	return true to do something else than item.func
 	hook VRMod_QuickMenuSelect(direction, item)
 										another one is reached, nil in the middle. Return true to replace sound and vibration
 	hook VRMod_DrawQuickMenu(items, selected, pos, ang, tip, length)
@@ -66,10 +72,31 @@ function vrmod.RemoveQuickMenuItem(id)
 	registered[id] = nil
 end
 
+--the item with the changes of the hook, or nil if it is not shown
+local function Prepare(id, registeredItem)
+	local item = registeredItem
+	if isfunction(item) then
+		item = item()
+	end
+	if not item then return end
+	item = table.Copy(item)
+	item.id = id
+	local change = hook.Run("VRMod_QuickMenuItem", id, item)
+	if change == false then return end
+	if istable(change) then
+		table.Merge(item, change)
+	end
+	if item.visible and not item.visible() then return end
+	return item
+end
+
 local function Build()
 	local list = {}
-	for id,item in pairs(registered) do
-		if not item.visible or item.visible() then
+	for id,registeredItem in pairs(registered) do
+		local ok, item = pcall(Prepare, id, registeredItem)
+		if not ok then --one broken addon must not take the menu down
+			ErrorNoHalt("[VRMod] quick menu \""..tostring(id).."\": "..tostring(item).."\n")
+		elseif item then
 			list[#list+1] = { id = tostring(id), item = item, order = item.order or 100 }
 		end
 	end
@@ -87,11 +114,17 @@ local function Build()
 		end
 	end
 	for _,item in ipairs(rest) do
+		local place
 		for _,direction in ipairs(directionOrder) do
 			if not out[direction] then
-				out[direction] = item
+				place = direction
 				break
+			elseif out[direction].spare and not item.spare then
+				place = place or direction
 			end
+		end
+		if place then
+			out[place] = item
 		end
 	end
 	hook.Run("VRMod_BuildQuickMenu", out)
@@ -162,11 +195,13 @@ function session.QuickMenuOpen()
 end
 
 function session.QuickMenuClose(choose)
-	local item = items and choose and selected and items[selected]
+	local direction = selected
+	local item = items and choose and direction and items[direction]
 	StopNotes()
 	items, selected = nil, nil
 	if not item then return end
 	vrmod.MenuFeedback("click")
+	if hook.Run("VRMod_QuickMenuChosen", item.id, item, direction) == true then return end
 	if item.func then
 		item.func()
 	end
@@ -255,14 +290,12 @@ vrmod.AddQuickMenuItem("vrmod_contextmenu", { title = "Context menu", icon = "ic
 	state = function() return IsValid(g_ContextMenu) and g_ContextMenu:IsVisible() end,
 	func = function() session.ToggleContextMenu() end,
 })
-vrmod.AddQuickMenuItem("vrmod_flashlight", { title = "Flashlight", icon = "icon16/lightbulb.png", direction = "left", order = 10,
-	state = function() return session.IsFlashlightOn() end,
-	func = function() LocalPlayer():ConCommand("impulse 100") end,
+vrmod.AddQuickMenuItem("vrmod_undo", { title = "Undo", icon = "icon16/arrow_undo.png", direction = "left", order = 10,
+	func = function() LocalPlayer():ConCommand("gmod_undo") end,
 })
-vrmod.AddQuickMenuItem("vrmod_voice", { icon = "icon16/sound.png", direction = "down", order = 10,
-	title = function() return vrmod.IsMicrophoneOn() and "Voice off" or "Voice on" end,
-	state = function() return vrmod.IsMicrophoneOn() end,
-	func = function() vrmod.SetMicrophone(not vrmod.IsMicrophoneOn()) end,
+vrmod.AddQuickMenuItem("vrmod_noclip", { title = "Noclip", icon = "icon16/arrow_out.png", direction = "down", order = 10,
+	state = function() return LocalPlayer():GetMoveType() == MOVETYPE_NOCLIP end,
+	func = function() LocalPlayer():ConCommand("noclip") end,
 })
 --it takes all clicks while it is open on the desktop, see ui/focus_hint.lua
 vrmod.AddQuickMenuItem("vrmod_gameui", { title = "Close game menu", icon = "icon16/cross.png", direction = "forward", order = 5,

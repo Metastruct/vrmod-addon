@@ -1000,26 +1000,9 @@ elseif SERVER then
 	end)
 	
 
-	-- TODO: combine with locomotion code
-	local function checkTeleport(ply,newpos)
-		if not players[ply] then return end
-		--if hook.Run("PlayerNoClip", ply, true) == false then return end
-
-		--if ULib and ULib.ucl.query( ply, "ulx noclip" ) == false then
-		--	return
-		--end
-		if hook.Run("VRMod_CanTeleport", ply, newpos,"ladder") == false then return end
-		return true
-	end
-
+	--see input/teleport.lua
 	vrmod.NetReceiveLimited("vrmod_ladderteleport",2,200,function(len, ply)
-		local newpos = net.ReadVector()
-		if not checkTeleport(ply,newpos) then
-			ply:EmitSound'buttons/button10.wav'
-			ply:ChatPrint("Teleport location too far or not in world")
-			return
-		end
-		ply:SetPos(newpos)
+		vrmod.Teleport(ply, net.ReadVector(), "ladder")
 	end)
 
 	concommand.Add("vrmod_ladderdebugdismounts", function( ply, cmd, args )

@@ -90,7 +90,7 @@ if CLIENT then
 	local function init()
 		if #doors == 0 then return end
 		hook.Add("VRMod_AllowDefaultAction","doors",function(action)
-			if action == "boolean_use" and LocalPlayer():GetEyeTrace().Entity.vrmod_door then
+			if action == "boolean_use" and session.input[action] and LocalPlayer():GetEyeTrace().Entity.vrmod_door then
 				return false
 			end
 		end)

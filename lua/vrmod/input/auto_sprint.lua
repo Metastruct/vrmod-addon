@@ -47,12 +47,12 @@ end)
 hook.Add("VRMod_BuildMenu", "vrmod_autosprint", function()
 	local function visible() return not vrmod.IsSpeedFromStick() end
 	vrmod.AddMenuItem("vrmod_autosprint", {
-		title = "Auto sprint", page = "settings", group = "Movement", order = 15, visible = visible,
+		title = "Auto sprint", icon = "icon16/user_go.png", page = "settings", group = "Movement", order = 15, visible = visible,
 		state = function() return enabled:GetBool() end,
 		func = function() RunConsoleCommand("vrmod_autosprint", enabled:GetBool() and "0" or "1") end,
 	})
 	vrmod.AddMenuItem("vrmod_autosprint_delay", {
-		title = "Auto sprint after (s)", page = "settings", group = "Movement", order = 15.1, visible = visible,
+		title = "Auto sprint after (s)", icon = "icon16/time.png", page = "settings", group = "Movement", order = 15.1, visible = visible,
 		slider = { convar = "vrmod_autosprint_delay", min = 0, max = 3, step = 0.1 },
 	})
 end)

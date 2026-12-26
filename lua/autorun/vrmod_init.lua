@@ -1,11 +1,11 @@
 --Everything is loaded from here, in this order. "core" has to be first, the rest only needs core.
 local files = {
 	core = { "state", "api", "session", "network", "cardboard" },
-	input = { "bindings", "action_editor", "actions", "locomotion", "auto_sprint", "seated", "microphone", "menu_button" },
+	input = { "bindings", "action_editor", "actions", "locomotion", "teleport", "auto_sprint", "seated", "microphone", "menu_button" },
 	ui = { "panels", "menu_api", "main_menu", "controls_page", "settings", "popups", "spawnmenu", "chat", "scoreboard", "weapon_select", "height_adjust",
-		"hud", "quick_menu", "focus_hint", "hand_info", "worldtips", "map_browser", "help_speech", "changelog", "halos" },
+		"hud", "quick_menu", "quick_menu_custom", "object_menu", "focus_hint", "hand_info", "voice_bubble", "worldtips", "map_browser", "help_speech", "changelog", "halos" },
 	body = { "bonemath", "character", "full_body", "hands", "playermodel", "face_tracking" },
-	interaction = { "pickup", "pickup_arcvr", "climbing", "doors", "flashlight", "viewmodel_info" },
+	interaction = { "pickup", "pickup_arcvr", "climbing", "doors", "flashlight", "physgun", "viewmodel_info" },
 	pages = { "settings_page" },
 }
 

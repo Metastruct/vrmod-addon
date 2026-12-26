@@ -20,7 +20,7 @@ if CLIENT then
 			return
 		end
 		
-		if (action == "boolean_primaryfire" or action == "boolean_turret") and not session.menuFocus then
+		if (action == "boolean_primaryfire" or action == "boolean_turret") and not (pressed and session.menuFocus) then
 			LocalPlayer():ConCommand(pressed and "+attack" or "-attack")
 			return
 		end
@@ -41,25 +41,7 @@ if CLIENT then
 		end
 		
 		if action == "boolean_use" or action == "boolean_exit" then
-			if pressed then
-				LocalPlayer():ConCommand("+use")
-				local wep = LocalPlayer():GetActiveWeapon()
-				if IsValid(wep) and wep:GetClass() == "weapon_physgun" then
-					hook.Add("CreateMove", "vrutil_hook_cmphysguncontrol", function(cmd)
-						if  session.input.vector2_walkdirection.y > 0.9 then
-							cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_FORWARD))
-						elseif session.input.vector2_walkdirection.y < -0.9 then
-							cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_BACK))
-						else
-							cmd:SetMouseX(session.input.vector2_walkdirection.x*50)
-							cmd:SetMouseY(session.input.vector2_walkdirection.y*-50)
-						end
-					end)
-				end
-			else
-				LocalPlayer():ConCommand("-use")
-				hook.Remove("CreateMove", "vrutil_hook_cmphysguncontrol")
-			end
+			LocalPlayer():ConCommand(pressed and "+use" or "-use")
 			return
 		end
 		

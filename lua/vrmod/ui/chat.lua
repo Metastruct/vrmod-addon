@@ -239,6 +239,7 @@ function vrmod.OpenChat()
 		replaced = own
 		return
 	end
+	session.MenuClose() --both windows open at the same place
 	local panel = CreateWindow()
 	local pos, ang = session.PlaceMenu(width, height, scale)
 	VRUtilMenuOpen(menuUid, width, height, panel, 4, pos, ang, scale, true, function()
