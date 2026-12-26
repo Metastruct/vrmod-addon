@@ -1,0 +1,112 @@
+if SERVER then return end
+
+--The settings of vrmod in the vr menu. Settings of other addons (hook VRMod_Menu) are in the settings window.
+
+local session = vrmod.state.session
+local convars = vrmod.GetConvars()
+
+local order = 10
+local function Add(id, item)
+	item.page = "settings"
+	item.order = order
+	order = order + 1
+	vrmod.AddMenuItem(id, item)
+end
+
+local function Toggle(cvar, title, group)
+	Add(cvar, { title = title, group = group,
+		state = function() return GetConVar(cvar):GetBool() end,
+		func = function() RunConsoleCommand(cvar, GetConVar(cvar):GetBool() and "0" or "1") end,
+	})
+end
+
+local function Slider(cvar, title, group, min, max, step, onChange)
+	Add(cvar, { title = title, group = group, slider = { convar = cvar, min = min, max = max, step = step, onChange = onChange, noDrag = onChange ~= nil } })
+end
+
+--steps through the options, value is the convar value of the first one
+local function Choice(cvar, title, group, first, options)
+	Add(cvar, { group = group, keepOpen = true,
+		title = function() return title..": "..(options[GetConVar(cvar):GetInt()-first+1] or "?") end,
+		func = function() RunConsoleCommand(cvar, tostring(first + (GetConVar(cvar):GetInt()-first+1) % #options)) end,
+	})
+end
+
+Toggle("vrmod_ui_haptics", "Menu vibration", "Menu")
+Toggle("vrmod_ui_sounds", "Menu sounds", "Menu")
+Add("vrmod_menu_position", { title = "Reset menu position", group = "Menu", func = function()
+	session.ResetMenuPosition()
+	session.MenuOpen()
+end })
+
+Toggle("vrmod_quickmenu", "Hold menu button: quick menu", "Menu")
+Toggle("vrmod_focushint", "Tell when clicks don't work", "Menu")
+
+Toggle("vrmod_analogwalk", "Stick sets speed up to running", "Movement")
+Toggle("vrmod_smoothturn", "Smooth turning", "Movement")
+Toggle("vrmod_controlleroriented", "Walk where the hand points", "Movement")
+Toggle("vrmod_climbing", "Climbing", "Movement")
+Toggle("vrmod_doors", "Door mechanics", "Movement")
+Slider("vrmod_smoothturnrate", "Turning speed", "Movement", 30, 360, 10)
+Slider("vrmod_crouchthreshold", "Crouch below this height", "Movement", 10, 70, 1)
+
+Add("vrmod_height", { title = "Height adjustment", group = "Body", func = function() VRUtilOpenHeightMenu() end })
+Toggle("vrmod_heightmenu", "Height menu on start", "Body")
+Toggle("vrmod_seated", "Seated offset", "Body")
+Slider("vrmod_seatedoffset", "Seated offset", "Body", -60, 60, 1)
+
+Toggle("vrmod_hud", "HUD", "View")
+Slider("vrmod_hudscale", "HUD size", "View", 0.01, 0.1, 0.005)
+Slider("vrmod_huddistance", "HUD distance", "View", 20, 150, 5)
+Slider("vrmod_hudcurve", "HUD curve", "View", 5, 120, 5)
+Toggle("vrmod_postprocess", "Post processing", "View")
+Choice("vrmod_flashlight_attachment", "Flashlight", "View", 0, { "right hand", "left hand", "head" })
+
+Toggle("vrmod_hand_kills", "Kill feed", "Above the right hand")
+Toggle("vrmod_hand_notices", "Notices", "Above the right hand")
+Choice("vrmod_tooltips", "Tooltips", "Above the right hand", 0, { "off", "at object", "at hand" })
+Slider("vrmod_hand_size", "Size", "Above the right hand", 0.5, 2, 0.1)
+Slider("vrmod_hand_dim", "Visibility when not looking", "Above the right hand", 0, 1, 0.1)
+
+--applied immediately, so these also move the pointer: only single steps
+for _,axis in ipairs({"x", "y", "z", "pitch", "yaw", "roll"}) do
+	local angle = #axis > 1
+	Slider("vrmod_controlleroffset_"..axis, "Offset "..axis, "Controller offsets", angle and -180 or -30, angle and 180 or 30, angle and 1 or 0.5, function()
+		session.ApplyControllerOffsets()
+	end)
+end
+
+local restart = "These need a VR restart"
+Add("vrmod_restart", { title = "Restart VR now", icon = "icon16/arrow_refresh.png", group = restart, func = function()
+	VRUtilClientExit()
+	timer.Simple(1, VRUtilClientStart)
+end })
+Toggle("vrmod_floatinghands", "Floating hands", restart)
+Toggle("vrmod_useworldmodels", "Weapon world models", restart)
+Toggle("vrmod_laserpointer", "Laser pointer", restart)
+Toggle("vrmod_althead", "Alternative head method", restart)
+if VRMOD_SetThreadedFrames then
+	Toggle("vrmod_multicore", "Multicore rendering", restart)
+end
+Choice("vrmod_desktopview", "Desktop", restart, 1, { "nothing", "left eye", "right eye" })
+if VRMOD_SRanipalInit then
+	Toggle("vrmod_use_sranipal", "SRanipal face tracking", restart)
+end
+
+Toggle("vrmod_autostart", "Start VR with the map", "More")
+local confirmUntil = 0
+Add("vrmod_reset", { group = "More", keepOpen = true, icon = "icon16/arrow_undo.png",
+	title = function() return RealTime() < confirmUntil and "Really reset?" or "Reset all settings" end,
+	func = function()
+		if RealTime() > confirmUntil then
+			confirmUntil = RealTime() + 3
+			return
+		end
+		confirmUntil = 0
+		RunConsoleCommand("vrmod_reset")
+		timer.Simple(0.1, function() --these are only read when vr starts
+			session.ApplyControllerOffsets()
+			session.scale = convars.vrmod_scale:GetFloat()
+		end)
+	end,
+})
