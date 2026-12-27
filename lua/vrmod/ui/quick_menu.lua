@@ -296,8 +296,9 @@ local function DrawLabel(item, at, isSelected)
 	cam.End3D2D()
 end
 
-hook.Add("PostDrawTranslucentRenderables","vrmod_quick_menu",function(depth, sky)
-	if depth or sky or not items or not session.active or EyePos() ~= session.view.origin then return end
+--after the hands and the weapon, which are drawn in PostDrawTranslucentRenderables: they must not cover it
+hook.Add("PreDrawEffects","vrmod_quick_menu",function()
+	if not items or not session.active or EyePos() ~= session.view.origin then return end
 	local shift = ang:Forward()*forward
 	local pos, tip = pos + shift, tip + shift
 	if hook.Run("VRMod_DrawQuickMenu", items, selected, pos, ang, tip, length) == true then return end

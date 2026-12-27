@@ -56,7 +56,7 @@ test("quick menu: moving the hand chooses, the axes turn with it, items and hook
 	local function to(move, turn) -- move is relative to the hand after turning
 		hand.ang = turn and select(2, env.LocalToWorld(env.Vector(), turn, env.Vector(), ang)) or ang
 		hand.pos = pos + env.LocalToWorld(move, env.Angle(), env.Vector(), hand.ang)
-		env.hook.GetTable().VRMod_PreRender.vrmod_quick_menu() selected = nil env.hook.Run("PostDrawTranslucentRenderables", false, false) return selected
+		env.hook.GetTable().VRMod_PreRender.vrmod_quick_menu() selected = nil env.hook.Run("PreDrawEffects") return selected
 	end
 	local function try(move, turn, choose) s.QuickMenuOpen() local sel = to(move, turn) s.QuickMenuClose(choose ~= false) hand.pos, hand.ang = pos, ang return sel end
 	eq(try(env.Vector(0, 3, 0)), "left") eq(ran[1], "vrmod_undo", "the own item keeps its direction")
@@ -71,7 +71,7 @@ test("quick menu: moving the hand chooses, the axes turn with it, items and hook
 	env.hook.Remove("VRMod_DrawQuickMenu", "t")
 	local played, shaken = {}, 0 env.hook.Remove("VRMod_QuickMenuSelect", "t")
 	local P = env.FindMetaTable("Entity") local emit = P.EmitSound P.EmitSound = function(_, _, _, pitch) played[#played + 1] = pitch end env.VRMOD_TriggerHaptic = function() shaken = shaken + 1 end
-	s.QuickMenuOpen() hand.pos = pos + env.LocalToWorld(env.Vector(0, 0, 3), env.Angle(), env.Vector(), ang) env.hook.GetTable().VRMod_PreRender.vrmod_quick_menu() env.hook.Run("PostDrawTranslucentRenderables", false, false)
+	s.QuickMenuOpen() hand.pos = pos + env.LocalToWorld(env.Vector(0, 0, 3), env.Angle(), env.Vector(), ang) env.hook.GetTable().VRMod_PreRender.vrmod_quick_menu() env.hook.Run("PreDrawEffects")
 	local now = env.RealTime() + 0.1 env.RealTime = function() return now end for i = 1, 3 do env.hook.GetTable().VRMod_PreRender.vrmod_quick_menu() now = now + 0.1 end P.EmitSound = emit eq(table.concat(played, " "), "100 150", "up rises") ok(shaken >= 2)
 	s.QuickMenuClose(false)
 end)
