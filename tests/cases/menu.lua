@@ -48,7 +48,7 @@ test("quick menu: moving the hand chooses, the axes turn with it, items and hook
 	for _, id in ipairs { "vrmod_undo", "vrmod_noclip" } do s.quickMenuItems[id].func = function() ran[#ran + 1] = id end end
 	v.AddQuickMenuItem("mine", { title = "Mine", direction = "left", func = function() ran[#ran + 1] = "mine" end })
 	env.hook.Add("VRMod_BuildQuickMenu", "t", function(i) items = i end)
-	env.hook.Add("VRMod_DrawQuickMenu", "t", function(_, sel) selected = sel return true end)
+	local middle, dot env.hook.Add("VRMod_DrawQuickMenu", "t", function(_, sel, p, _, tip) selected, middle, dot = sel, p, tip return true end)
 	env.hook.Add("VRMod_QuickMenuSelect", "t", function(d) reached[#reached + 1] = d or "middle" end)
 	env.EyePos = function() return s.view.origin end
 	local hand = s.tracking.pose_righthand
@@ -62,6 +62,7 @@ test("quick menu: moving the hand chooses, the axes turn with it, items and hook
 	eq(try(env.Vector(0, 3, 0)), "left") eq(ran[1], "vrmod_undo", "the own item keeps its direction")
 	eq(try(env.Vector(0, 0, -3)), "down") eq(ran[2], "vrmod_noclip") eq(try(env.Vector(0, 0.5, 1)), nil) eq(#ran, 2, "nothing in the middle")
 	for _, turn in ipairs { env.Angle(0, 0, 90), env.Angle(40, 0, 0), env.Angle(-20, 70, 30) } do eq(try(env.Vector(0, 3, 0), turn), "left", "the same gesture with the wrist turned") end
+	s.QuickMenuOpen() to(env.Vector()) local first = middle to(env.Vector(), env.Angle(50, 60, 20)) H.near(middle, first, 0.01, "the middle stays when the wrist turns") H.near(dot, first, 0.01) to(env.Vector(1, 0, 0)) H.near(middle, first, 0.01, "and when the hand moves") eq(math.abs(dot:Distance(first) - 1) < 0.01, true) s.QuickMenuClose(false) hand.pos, hand.ang = pos, ang
 	eq(#ran, 5) eq(try(env.Vector(), env.Angle(30, 40, 50)), nil, "turning alone chooses nothing") eq(try(env.Vector(0, 3, 0), nil, false), "left") eq(#ran, 5, "cancelled")
 	reached = {} s.QuickMenuOpen() to(env.Vector(0, 3, 0)) to(env.Vector(0, 3, 0)) to(env.Vector(0, 1.9, 0)) eq(#reached, 1, "no flicker at the limit") to(env.Vector()) to(env.Vector(0, 0, 3)) s.QuickMenuClose(false) eq(table.concat(reached, " "), "left middle up")
 	hand.pos, hand.ang = pos, ang

@@ -45,7 +45,8 @@ if SERVER then return end
 local session = vrmod.state.session
 
 local length = 6 --of the axes
-local forward = 6 --it is drawn this far in front of the hand, so that the hand doesn't cover it
+local forward = 6 --it is drawn this far in front of the hand, so that the hand doesn't cover it. Only when it
+--opens: after that the middle stays there and the axes turn around it, not around the hand
 local threshold = 2.2 --how far from the middle something is chosen, about 5 cm
 local enterTime = 0.35 --seconds on an item until the menu behind it opens
 local margin = 0.6 --another one has to be this much further, so that it doesn't flicker between two
@@ -67,8 +68,8 @@ session.quickMenuItems = registered
 local items = nil --direction = item, while it is open
 local selected = nil
 local selectedSince = 0
-local localPos --relative to the play space, so that it comes along when walking and turning
-local pos, ang, tip
+local localPos, localCenter --where the hand was and where it is drawn, relative to the play space, so that it comes along when walking and turning
+local pos, ang, tip, center
 
 function vrmod.AddQuickMenuItem(id, item)
 	registered[id] = item
@@ -184,7 +185,9 @@ end
 local function SetMiddle()
 	local hand = session.tracking.pose_righthand
 	pos, ang, tip = hand.pos, hand.ang, hand.pos
+	center = pos + ang:Forward()*forward
 	localPos = WorldToLocal(pos, Angle(), session.origin, session.originAngle)
+	localCenter = WorldToLocal(center, Angle(), session.origin, session.originAngle)
 end
 
 --opens the menu behind an item around the hand
@@ -246,6 +249,7 @@ hook.Add("VRMod_PreRender","vrmod_quick_menu",function()
 	if not items then return end
 	local hand = session.tracking.pose_righthand
 	pos = LocalToWorld(localPos, Angle(), session.origin, session.originAngle)
+	center = LocalToWorld(localCenter, Angle(), session.origin, session.originAngle)
 	tip, ang = hand.pos, hand.ang
 	local offset = WorldToLocal(tip, Angle(), pos, ang)
 	local best, bestDistance = nil, math.max(threshold, offset:Length()*0.6) --nothing if there is no item in that direction
@@ -299,8 +303,7 @@ end
 --after the hands and the weapon, which are drawn in PostDrawTranslucentRenderables: they must not cover it
 hook.Add("PreDrawEffects","vrmod_quick_menu",function()
 	if not items or not session.active or EyePos() ~= session.view.origin then return end
-	local shift = ang:Forward()*forward
-	local pos, tip = pos + shift, tip + shift
+	local pos, tip = center, center + (tip - pos)
 	if hook.Run("VRMod_DrawQuickMenu", items, selected, pos, ang, tip, length) == true then return end
 	cam.IgnoreZ(true)
 	render.SetColorMaterialIgnoreZ()
