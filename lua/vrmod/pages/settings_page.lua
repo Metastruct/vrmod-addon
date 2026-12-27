@@ -41,6 +41,7 @@ local icons = {
 	vrmod_desktopview = "monitor",
 	vrmod_use_sranipal = "emoticon_smile",
 	vrmod_autostart = "control_play_blue",
+	vrmod_keyboard = "keyboard",
 	vrmod_menu_doubletap = "arrow_refresh",
 	vrmod_voicebubble = "comments",
 	vrmod_teleport_others = "group",
@@ -79,11 +80,13 @@ Toggle("vrmod_ui_haptics", "Menu vibration", "Menu")
 Toggle("vrmod_ui_sounds", "Menu sounds", "Menu")
 Add("vrmod_menu_position", { title = "Reset menu position", group = "Menu", func = function()
 	session.ResetMenuPosition()
+	session.ResetKeyboardPosition()
 	session.MenuOpen()
 end })
 
 Toggle("vrmod_quickmenu", "Hold menu button: quick menu", "Menu")
 Toggle("vrmod_menu_doubletap", "Menu button twice: last weapon", "Menu")
+Toggle("vrmod_keyboard", "Keyboard for text fields", "Menu")
 Toggle("vrmod_focushint", "Tell when clicks don't work", "Menu")
 
 Toggle("vrmod_analogwalk", "Stick sets speed up to running", "Movement")

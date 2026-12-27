@@ -524,6 +524,7 @@ function Panel:MakePopup() end
 function Panel:GetName() return rawget(self, "_class") end
 function Panel:IsVisible() return not rawget(self, "_removed") end
 function Panel:GetChildren() return {} end
+function Panel:GetParent() return nil end
 local function newPanel(class) return setmetatable({ _class = class or "Panel" }, Panel) end
 
 function W:newRealm(name, ed)
@@ -954,6 +955,7 @@ function W:clientLibs(r)
 	env.ScrW, env.ScrH = function() return 1920 end, function() return 1080 end
 	env.EyePos = function() return V(r.eyePos or V()) end
 	env.EyeAngles = function() return A(r.eyeAng or A()) end
+	env.ispanel = function(p) return type(p) == "table" and getmetatable(p) == Panel end
 	env.ProtectedCall = function(f, ...) f(...) return true end
 	env.ClientsideModel = function(m) return r:clientside(m) end
 	env.ents.CreateClientProp = function(m) return r:clientside(m) end

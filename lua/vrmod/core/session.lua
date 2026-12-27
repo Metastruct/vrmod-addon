@@ -382,9 +382,9 @@ if CLIENT then
 		
 		
 		session.tracking = {
-			hmd = {pos=LocalPlayer():GetPos()+Vector(0,0,66.8),ang=Angle(),vel=Vector(),angvel=Angle()},
-			pose_lefthand = {pos=LocalPlayer():GetPos(),ang=Angle(),vel=Vector(),angvel=Angle()},
-			pose_righthand = {pos=LocalPlayer():GetPos(),ang=Angle(),vel=Vector(),angvel=Angle()},
+			hmd = {pos=LocalPlayer():GetPos()+Vector(0,0,66.8),ang=Angle(),vel=Vector(),angvel=Vector()},
+			pose_lefthand = {pos=LocalPlayer():GetPos(),ang=Angle(),vel=Vector(),angvel=Vector()},
+			pose_righthand = {pos=LocalPlayer():GetPos(),ang=Angle(),vel=Vector(),angvel=Vector()},
 		}
 		session.threePoints = true
 		

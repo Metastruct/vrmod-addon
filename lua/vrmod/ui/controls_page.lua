@@ -15,7 +15,7 @@ local types = {
 
 local actionNames = {
 	boolean_primaryfire = "Fire", boolean_secondaryfire = "Secondary fire", boolean_spawnmenu = "This menu (hold: quick menu, twice: last weapon)",
-	boolean_mute = "Microphone (hold: scoreboard, twice: chat)", boolean_changeweapon = "Weapon menu (hold or tap)", boolean_chat = "Teleport",
+	boolean_mute = "Microphone (hold: scoreboard, twice: chat)", boolean_changeweapon = "Weapon menu (hold or tap), right click in menus", boolean_chat = "Teleport",
 	boolean_left_pickup = "Pick up", boolean_right_pickup = "Pick up, physics gun: freeze", boolean_use = "Use", boolean_undo = "Undo",
 	boolean_reload = "Reload", boolean_jump = "Jump", boolean_crouch = "Crouch", boolean_sprint = "Sprint", boolean_slowwalk = "Walk slowly", boolean_flashlight = "Flashlight",
 	boolean_turnleft = "Turn", boolean_turnright = "Turn", vector2_walkdirection = "Walk",

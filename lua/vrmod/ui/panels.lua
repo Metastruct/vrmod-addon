@@ -403,22 +403,22 @@ if CLIENT then
 	end
 	
 	function VRUtilMenuClose(uid)
+		local closing = {}
 		for k,v in pairs(menus) do
 			if k == uid or not uid then
-				if IsValid(v.panel) then
-					v.panel:SetPaintedManually(false)
-				end
-				SetPanelInput(v, true)
-				if v.closeFunc then
-					v.closeFunc()
-				end
-				for k2,v2 in ipairs(menuOrder) do
-					if v2 == v then
-						table.remove(menuOrder,k2)
-						break
-					end
-				end
-				menus[k] = nil
+				closing[#closing+1] = v
+			end
+		end
+		for _,v in ipairs(closing) do
+			if menus[v.uid] ~= v then continue end --closed by the closeFunc of another one
+			if IsValid(v.panel) then
+				v.panel:SetPaintedManually(false)
+			end
+			SetPanelInput(v, true)
+			menus[v.uid] = nil
+			table.RemoveByValue(menuOrder, v)
+			if v.closeFunc then --last, it may open the same menu again
+				v.closeFunc()
 			end
 		end
 		if table.Count(menus) == 0 then
@@ -434,20 +434,39 @@ if CLIENT then
 		end
 	end
 	
+	--On some controllers (Vive) the trigger picks things up too and the grip is the use button
+	local gripIsTrigger = false
+	
 	hook.Add("VRMod_Input","ui",function(action, pressed)
 		if action == "boolean_right_pickup" then
+			local changed = session.changedInputs
+			gripIsTrigger = pressed and changed and changed.boolean_primaryfire and true or not pressed and gripIsTrigger
+			if not gripIsTrigger then
+				Grab(pressed)
+			end
+		elseif action == "boolean_use" and gripIsTrigger then
 			Grab(pressed)
 		end
 		local button = action == "boolean_primaryfire" and MOUSE_LEFT or action == "boolean_left_primaryfire" and MOUSE_RIGHT
+		if action == "boolean_changeweapon" and session.menuFocus ~= "weaponmenu" then
+			button = MOUSE_RIGHT
+		end
 		if not button then return end
 		Click(button, pressed)
 	end)
 	
 	--these are used for pointing and scrolling while there is a menu under the pointer
 	local menuActions = { boolean_secondaryfire = true, boolean_flashlight = true }
+	local rightClicking = false --the weapon menu button is a right click in menus, until it is let go
 	hook.Add("VRMod_AllowDefaultAction","vrmod_ui",function(action)
+		if action == "boolean_changeweapon" then
+			if session.input[action] then
+				rightClicking = session.menuFocus and session.menuFocus ~= "weaponmenu" or false
+			end
+			if rightClicking then return false end
+		end
 		if session.menuFocus and menuActions[action] and session.input[action] then return false end
-		if action == "boolean_right_pickup" and session.input[action] then --moves the menu
+		if (action == "boolean_right_pickup" or action == "boolean_use" and gripIsTrigger) and session.input[action] then --moves the menu
 			local menu = menus[session.menuFocus]
 			if menu and menu.attachment == 4 then return false end
 		end

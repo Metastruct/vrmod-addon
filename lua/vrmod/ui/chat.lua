@@ -2,7 +2,7 @@ if SERVER then return end
 
 --[[
 
-	The vr chat window: messages, a keyboard, and switches for the microphone and name tags.
+	The vr chat window: messages and switches for the microphone and name tags.
 
 	Addons can replace or extend it:
 
@@ -13,14 +13,15 @@ if SERVER then return end
 									color and name. Return true to keep it out of the vr chat
 	vrmod.OpenChat(), vrmod.CloseChat(), vrmod.IsChatOpen()
 	vrmod.GetChatLog()				the last messages, oldest first
-	vrmod.CreateKeyboard(parent, onKey)		a panel with keys, onKey gets the character, "back" or "enter"
+
+	The keyboard is in ui/keyboard.lua.
 
 --]]
 
 local session = vrmod.state.session
 
 local menuUid = "chat"
-local width, height, scale = 900, 760, 0.024
+local width, height, scale = 900, 440, 0.024
 local maxMessages = 60
 local chatLog = {}
 local frame, log
@@ -106,61 +107,22 @@ chat.AddText = function(...)
 	AddMessage(parts)
 end
 
---keyboard
-
-local rows = { "1234567890+", "qwertyuiopå", "asdfghjklöä", "zxcvbnm,.-'" }
-local shiftedRows = { "!\"#$%&/()=?", "QWERTYUIOPÅ", "ASDFGHJKLÖÄ", "ZXCVBNM;:_*" }
-local utf8Character = "[%z\1-\127\194-\244][\128-\191]*"
-
-function vrmod.CreateKeyboard(parent, onKey)
-	local panel = vgui.Create("DPanel", parent)
-	panel:SetPaintBackground(false)
-	local shift, keys = false, {}
-	local function Key(row, column, wide, label, icon, onClick)
-		local key = session.MenuButton(panel, label, icon, onClick)
-		key.centered = true
-		keys[#keys+1] = { panel = key, row = row, column = column, wide = wide }
-		return key
-	end
-	for y = 1,#rows do
-		local normal, shifted = {}, {}
-		for c in string.gmatch(rows[y], utf8Character) do normal[#normal+1] = c end
-		for c in string.gmatch(shiftedRows[y], utf8Character) do shifted[#shifted+1] = c end
-		for x = 1,#normal do
-			local function Character() return shift and shifted[x] or normal[x] end
-			Key(y, x-1, 1, Character, nil, function()
-				onKey(Character())
-				shift = false
-			end)
-		end
-	end
-	Key(5, 0, 2, "Shift", nil, function() shift = not shift end).lit = function() return shift end
-	Key(5, 2, 5, "Space", nil, function() onKey(" ") end)
-	Key(5, 7, 2, "Back", nil, function() onKey("back") end)
-	Key(5, 9, 2, "Enter", nil, function() onKey("enter") end)
-	function panel:PerformLayout(w, h)
-		local cellW, cellH = w/11, h/5
-		for _,key in ipairs(keys) do
-			key.panel:SetPos(key.column*cellW+2, (key.row-1)*cellH+2)
-			key.panel:SetSize(key.wide*cellW-4, cellH-4)
-		end
-	end
-	return panel
-end
-
 --window
 
-local function OnKey(key)
-	if key == "enter" then
-		if string.Trim(text) ~= "" then
-			RunConsoleCommand("say", text)
-		end
-		text = ""
-	elseif key == "back" then
-		text = string.gsub(text, utf8Character.."$", "")
-	elseif #text < 120 then --the game cuts off longer messages
-		text = text..key
-	end
+local function OpenKeyboard()
+	vrmod.OpenKeyboard({
+		get = function() return text end,
+		set = function(new) text = new end,
+		allow = function(c, before) return #before + #c <= 120 end, --the game cuts off longer messages
+		enter = function()
+			if string.Trim(text) ~= "" then
+				RunConsoleCommand("say", text)
+			end
+			text = ""
+		end,
+		valid = function() return IsValid(frame) end,
+		keepOpen = true,
+	})
 end
 
 local function CreateWindow()
@@ -191,15 +153,12 @@ local function CreateWindow()
 		vrmod.SetMicrophone(not vrmod.IsMicrophoneOn())
 	end, vrmod.IsMicrophoneOn)
 	
-	local keyboard = vrmod.CreateKeyboard(frame, OnKey)
-	keyboard:Dock(BOTTOM)
-	keyboard:SetTall(310)
-	keyboard:DockMargin(12,0,12,12)
-	
 	local input = vgui.Create("DPanel", frame)
 	input:Dock(BOTTOM)
 	input:SetTall(48)
-	input:DockMargin(14,8,14,8)
+	input:DockMargin(14,8,14,14)
+	input:SetCursor("beam")
+	input.OnMousePressed = OpenKeyboard
 	function input:Paint(w, h)
 		draw.RoundedBox(8, 0, 0, w, h, colors.tile)
 		if text == "" then
@@ -245,6 +204,7 @@ function vrmod.OpenChat()
 	VRUtilMenuOpen(menuUid, width, height, panel, 4, pos, ang, scale, true, function()
 		panel:Remove()
 	end)
+	OpenKeyboard()
 end
 
 function vrmod.CloseChat()

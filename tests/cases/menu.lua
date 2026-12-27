@@ -259,12 +259,13 @@ test("chat: typing, sending, the log, and an addon that replaces the window", ne
 	local w = t:world() local a = H.players(w, "alice")
 	H.startVR(a) H.settle(w)
 	local env, v = a.env, a.env.vrmod
-	local onKey, create = nil, v.CreateKeyboard v.CreateKeyboard = function(parent, f) onKey = f return create(parent, f) end
+	local function onKey(k) local kb = v.GetKeyboard() if k == "back" then kb:Backspace() elseif k == "enter" then kb:Enter() else kb:Type(k) end end
 	local said = {} local run = env.RunConsoleCommand env.RunConsoleCommand = function(c, ...) if c == "say" then said[#said + 1] = (...) else return run(c, ...) end end
 	for i = 1, 70 do env.chat.AddText("message " .. i) end eq(#v.GetChatLog(), 60) eq(v.GetChatLog()[60][1], "message 70")
 	v.OpenChat() eq(v.IsChatOpen(), true)
 	for _, k in ipairs { "h", "\195\164", "back", "i", ";", " ", "q" } do onKey(k) end onKey("enter") eq(said[1], "hi; q") onKey("enter") eq(#said, 1, "nothing to send")
-	v.CloseChat() eq(v.IsChatOpen(), false)
+	ok(v.GetKeyboard(), "stays after sending") onKey(("\195\164"):rep(100)) eq(#v.GetKeyboard():GetText(), 120, "limit in bytes") v.GetKeyboard():Clear()
+	v.CloseChat() eq(v.IsChatOpen(), false) w:step(2) eq(v.GetKeyboard(), nil, "closes with the chat")
 	local log = {}
 	env.hook.Add("VRMod_OpenChat", "t", function() log[#log + 1] = "open" return true end) env.hook.Add("VRMod_CloseChat", "t", function() log[#log + 1] = "close" end)
 	v.OpenChat() eq(log[1], "open") eq(env.VRUtilIsMenuOpen("chat"), false) eq(v.IsChatOpen(), true) H.stopVR(a) eq(log[2], "close", "closed when vr ends") eq(#log, 2)
@@ -464,4 +465,83 @@ test("voice bubble: off by default, level only with loopback, own voice is silen
 	eq(frame(), nil) env.RunConsoleCommand("vrmod_voicebubble", "1") w:step(2)
 	eq(frame()[1], nil, "level not known") eq(frame()[2], true) eq(scale, 1) eq(frame(true)[2], false)
 	loop = true ok(frame()[1] > 0.3) eq(scale, 0) volume = 0 frame() frame() frame() eq(frame(), nil, "silent, no bubble") env.vrmod.SetMicrophone(false) frame() eq(scale, 1)
+end)
+
+local function field(env, text) -- a text field like in the game: the first # is removed, the caret counts characters
+	local p = env.vgui.Create("TextEntry")
+	local s = { text = text or "", caret = 0, changed = 0, entered = 0, left = 0, enabled = true, visible = true }
+	local function def(k, f) rawset(p, k, f) end
+	def("GetClassName", function() return "TextEntry" end) def("GetText", function() return s.text end) def("SetText", function(_, x) s.text = x:gsub("^#", "") s.caret = 0 end)
+	def("GetCaretPos", function() return s.caret end) def("SetCaretPos", function(_, x) s.caret = x end) def("OnTextChanged", function() s.changed = s.changed + 1 end)
+	def("GetSelectedTextRange", function() if s.sel then return s.sel[1], s.sel[2] end return 0, 0 end) def("SelectNone", function() s.sel = nil end) def("GetMaximumCharCount", function() return s.max or -1 end)
+	def("AllowInput", function(_, c) return s.numeric and not c:find("%d") or nil end) def("OnKeyCodeTyped", function(_, k) s.entered = s.entered + (k == env.KEY_ENTER and 1 or 0) if s.onEnter then s.onEnter() end end)
+	def("IsMultiline", function() return s.multi or false end) def("IsEnabled", function() return s.enabled end) def("IsVisible", function() return s.visible end) def("GetParent", function() return nil end) def("OnLoseFocus", function() s.left = s.left + 1 end)
+	return p, s
+end
+
+test("keyboard: opens for text fields, edits at the caret, enter, and closes with the field", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	local env, v = a.env, a.env.vrmod env.KEY_ENTER = 64
+	local p, f = field(env, "ab") local function click(x) env.hook.Run("OnTextEntryGetFocus", x or p) return v.GetKeyboard() end
+	eq(click(), nil, "not outside of vr") H.startVR(a) H.settle(w)
+	local kb = click() ok(kb) ok(env.VRUtilIsMenuOpen("keyboard")) eq(kb.version, 1) eq(kb.branch, "metastruct") eq(kb.entry, p) ok(kb.addonVersion)
+	f.caret = 1 kb:Type("\195\164x") eq(f.text, "a\195\164xb") eq(f.caret, 3) kb:Backspace() kb:Backspace() eq(f.text, "ab") eq(f.caret, 1) ok(f.changed >= 3, "the field notices")
+	kb:MoveCaret(-5) eq(f.caret, 0) kb:Backspace() eq(f.text, "ab") kb:Type("#") eq(f.text, "#ab", "# at the start") f.sel = { 0, 3 } kb:Type("z") eq(f.text, "z", "replaces the selection") kb:Type("yx") f.sel = { 1, 3 } kb:Backspace() eq(f.text, "z")
+	f.max = 3 kb:Type("12345") eq(f.text, "z12") f.max = nil f.numeric = true kb:Clear() kb:Type("1a2") eq(f.text, "12") f.numeric = false
+	kb:Press(kb:FindKey("shift")) kb:Press(kb:FindKey("q")) kb:Press(kb:FindKey("q")) eq(f.text, "12Qq", "shift for one key") kb:Press(kb:FindKey("shift")) kb:Press(kb:FindKey("shift")) kb:Press(kb:FindKey("q")) kb:Press(kb:FindKey("q")) eq(f.text, "12QqQQ") kb:Press(kb:FindKey("shift")) eq(kb.shift, false)
+	kb:Press(kb:FindKey("symbols")) kb:Press(kb:FindKey("@")) eq(f.text, "12QqQQ@") kb:Press(kb:FindKey("symbols")) kb:Press(kb:FindKey("language")) eq(kb.layout, "us") ok(kb:FindKey("[")) kb:Press(kb:FindKey("language")) eq(kb.layout, "nordic")
+	local other, g = field(env) f.onEnter = function() env.hook.Run("OnTextEntryGetFocus", other) end kb:Press(kb:FindKey("enter")) eq(f.entered, 1) eq(v.GetKeyboard(), nil, "enter closes it, the next field doesn't open it") eq(f.left, 1, "saved") eq(env.VRUtilIsMenuOpen("keyboard"), false)
+	kb = click() eq(click(other), kb, "the same keyboard") eq(f.left, 2) eq(kb.entry, other) kb:Type("hi") eq(g.text, "hi") g.multi = true click() click(other) v.GetKeyboard():Enter() eq(g.text, "hi\n", "a new line") ok(v.GetKeyboard())
+	g.visible = false w:step(2) eq(v.GetKeyboard(), nil, "closes with the field") g.enabled = false g.visible = true eq(click(other), nil, "disabled field")
+	env.RunConsoleCommand("vrmod_keyboard", "0") w:step(2) eq(click(), nil, "turned off") env.RunConsoleCommand("vrmod_keyboard", "1") w:step(2)
+	ok(click()) env.VRUtilMenuClose("keyboard") eq(v.GetKeyboard(), nil) ok(click()) H.stopVR(a) eq(v.GetKeyboard(), nil)
+end)
+
+test("keyboard: hooks add keys, swallow them, refuse fields and replace the window", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, v, hook, log = a.env, a.env.vrmod, a.env.hook, {}
+	local p, f = field(env) local function click() hook.Run("OnTextEntryGetFocus", p) return v.GetKeyboard() end
+	hook.Add("VRMod_KeyboardWanted", "t", function() return false end) eq(click(), nil) hook.Remove("VRMod_KeyboardWanted", "t")
+	hook.Add("VRMod_KeyboardLayout", "t", function(kb, rows) table.insert(rows[#rows], { id = "smile", text = ":-)" }) table.insert(rows, { { id = "clear", func = function(k) k:Clear() end } }) end)
+	hook.Add("VRMod_KeyboardBuilt", "t", function(kb) log[#log + 1] = kb:FindKey("smile").panel and "built" end)
+	local kb = click() eq(log[1], "built") kb:Press(kb:FindKey("smile")) eq(f.text, ":-)") kb:SetSymbols(true) kb:Press(kb:FindKey("clear")) eq(f.text, "")
+	hook.Add("VRMod_KeyboardKey", "t", function(_, key) return key.id == "1" end) kb:Press(kb:FindKey("1")) kb:Press(kb:FindKey("2")) eq(f.text, "2") kb:Close()
+	hook.Add("VRMod_KeyboardOpen", "t", function() log[#log + 1] = "open" return true end) hook.Add("VRMod_KeyboardClose", "t", function() log[#log + 1] = "close" end)
+	kb = click() eq(log[#log], "open") eq(kb.replaced, true) eq(env.VRUtilIsMenuOpen("keyboard"), false) kb:Type("x") kb:SetLayout("us") kb:SetSymbols(true) f.visible = false w:step(2) eq(log[#log], "close") eq(v.GetKeyboard(), nil)
+end)
+
+test("menu: the weapon button is a right click while pointing at a menu", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s, log = a.env, session(a), {}
+	env.gui.InternalMousePressed = function(b) log[#log + 1] = b end env.gui.InternalMouseReleased = function(b) log[#log + 1] = -b end
+	env.VRUtilMenuOpen("t", 100, 100, nil, 4, H.V(), H.A(), 1, true)
+	local function input(down) s.input.boolean_changeweapon = down env.hook.Run("VRMod_Input", "boolean_changeweapon", down) end
+	s.menuFocus, s.menuCursorX, s.menuCursorY = "t", 3, 4 input(true) s.menuFocus = false input(false) eq(log[1], env.MOUSE_RIGHT) eq(log[2], -env.MOUSE_RIGHT) eq(env.VRUtilIsMenuOpen("weaponmenu"), false)
+	input(true) eq(env.VRUtilIsMenuOpen("weaponmenu"), true, "the weapon menu otherwise") eq(#log, 2)
+end)
+
+test("keyboard: counts as focus, saves when something else is clicked, survives hooks that close or reopen it", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, v, hook = a.env, a.env.vrmod, a.env.hook
+	local p, f = field(env, "100") local function click() hook.Run("OnTextEntryGetFocus", p) return v.GetKeyboard() end
+	local during rawset(p, "OnTextChanged", function() during = env.vgui.GetKeyboardFocus() == p end)
+	local kb = click() kb:Type("1") eq(during, true) f.sel = { 0, 4 } f.numeric = true kb:Type("a") eq(f.text, "1100", "a refused character keeps the selection")
+	hook.Run("VGUIMousePressed", kb.panel, env.MOUSE_LEFT) hook.Run("VGUIMousePressed", p, env.MOUSE_LEFT) ok(v.GetKeyboard(), "clicks on the keys and the field") eq(f.left, 0)
+	hook.Run("VGUIMousePressed", env.vgui.Create("DButton"), env.MOUSE_LEFT) eq(v.GetKeyboard(), nil) eq(f.left, 1) ok(env.vgui.GetKeyboardFocus() ~= p)
+	hook.Add("VRMod_KeyboardBuilt", "t", function(k) k:Close() end) eq(click(), nil) eq(env.VRUtilIsMenuOpen("keyboard"), false) hook.Remove("VRMod_KeyboardBuilt", "t")
+	click() local once hook.Add("VRMod_KeyboardClose", "t", function() if not once then once = true click() end end) env.VRUtilMenuClose("keyboard") ok(v.GetKeyboard()) eq(env.VRUtilIsMenuOpen("keyboard"), true) w:step(3) ok(v.GetKeyboard()) v.CloseKeyboard() eq(env.VRUtilIsMenuOpen("keyboard"), false)
+end)
+
+test("menu: on controllers where the trigger is also the pickup, the grip moves menus", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s, moved = a.env, session(a), 0
+	env.hook.Add("VRMod_MenuMoved", "t", function() moved = moved + 1 end)
+	env.VRUtilMenuOpen("t", 100, 100, nil, 4, H.V(20, 0, 60), H.A(0, -90, 90), 0.1, true)
+	local function input(down, ...) s.changedInputs = {} for _, k in ipairs({ ... }) do s.input[k] = down s.changedInputs[k] = down end for _, k in ipairs({ ... }) do env.hook.Run("VRMod_Input", k, down) end end
+	local function hold(...) s.menuFocus = "t" input(true, ...) env.hook.Run("VRMod_PreRender") s.menuFocus = "t" input(false, ...) end
+	hold("boolean_right_pickup") eq(moved, 1) hold("boolean_use") eq(moved, 1) hold("boolean_primaryfire", "boolean_right_pickup") eq(moved, 1, "the trigger only clicks") hold("boolean_use") eq(moved, 2) hold("boolean_right_pickup") eq(moved, 3)
 end)

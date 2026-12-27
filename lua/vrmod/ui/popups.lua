@@ -70,6 +70,13 @@ meta.MakePopup = function(...)
 	end)
 end
 
+--A modal window would take the mouse away from every other menu, also from the keyboard
+local origDoModal = meta.DoModal
+meta.DoModal = function(...)
+	if session.active then return end
+	return origDoModal(...)
+end
+
 hook.Add("VRMod_Start","dermapopups",function(ply)
 	if ply ~= LocalPlayer() then return end
 	vgui.GetWorldPanel():SetSize(1366,768)
