@@ -155,9 +155,42 @@ if CLIENT then
 		return pos, ang
 	end
 	
+	--pos, ang: top left corner. nil if it is not open
+	function session.GetMenuTransform(uid)
+		local menu = menus[uid]
+		if not menu then return end
+		local pos, ang = MenuTransform(menu)
+		return pos, ang, menu.scale
+	end
+	
+	--fastens it to something else, it stays where it is
+	function session.SetMenuAttachment(uid, attachment)
+		local menu = menus[uid]
+		if not menu then return end
+		local pos, ang = MenuTransform(menu)
+		if attachment == 4 then
+			pos, ang = WorldToLocal(pos, ang, session.origin, session.originAngle)
+		end
+		menu.attachment, menu.pos, menu.ang = attachment, pos, ang
+	end
+	
+	--around the middle
+	function session.SetMenuScale(uid, scale)
+		local menu = menus[uid]
+		if not menu then return end
+		local change = (menu.scale-scale)*0.5
+		menu.pos = menu.pos + menu.ang:Forward()*menu.width*change + menu.ang:Right()*menu.height*change
+		menu.scale = scale
+	end
+	
 	--Moving menus: hold grip while pointing at one. It stays at the same place on the pointer and turns to the head,
-	--the stick moves it closer or away. Only for menus that stand in the room, not for those on a hand.
+	--the stick moves it closer or away. Only for menus that stand in the room, not for those on a hand,
+	--and for those in the world (attachment 0) that have menu.movable. With menu.reach only those nearby have a pointer.
 	local grabbed --{ menu, center relative to the hand }
+	
+	local function IsMovable(menu)
+		return menu ~= nil and (menu.attachment == 4 or menu.movable == true)
+	end
 	
 	local function MenuCenter(menu, pos, ang)
 		return pos + ang:Forward()*menu.width*menu.scale*0.5 + ang:Right()*menu.height*menu.scale*0.5
@@ -177,7 +210,10 @@ if CLIENT then
 		local ang = Angle(0, view.yaw-90, 90-math.Clamp(math.NormalizeAngle(view.pitch), -80, 80))
 		local pos = center - ang:Forward()*menu.width*menu.scale*0.5 - ang:Right()*menu.height*menu.scale*0.5
 		grabbed.center, grabbed.ang = center, ang
-		menu.pos, menu.ang = WorldToLocal(pos, ang, session.origin, session.originAngle)
+		if menu.attachment == 4 then
+			pos, ang = WorldToLocal(pos, ang, session.origin, session.originAngle)
+		end
+		menu.pos, menu.ang = pos, ang
 		if menu.onMoved then
 			menu.onMoved(menu)
 		end
@@ -193,7 +229,7 @@ if CLIENT then
 			return
 		end
 		local menu = menus[session.menuFocus]
-		if not menu or menu.attachment ~= 4 then return end
+		if not IsMovable(menu) then return end
 		local hand = session.tracking.pose_righthand
 		local offset = WorldToLocal(MenuCenter(menu, MenuTransform(menu)), Angle(), hand.pos, hand.ang)
 		if offset:LengthSqr() < 1 then return end
@@ -329,7 +365,7 @@ if CLIENT then
 					maxX, maxY = math.min(maxX, minX + v.panel:GetWide()), math.min(maxY, minY + v.panel:GetTall())
 					minX, minY = math.max(minX, 0), math.max(minY, 0)
 				end
-				if dist and cursorX > minX and cursorY > minY and cursorX < maxX and cursorY < maxY and dist < menuFocusDist then
+				if dist and (dist < (v.reach or math.huge) or heldMenu) and cursorX > minX and cursorY > minY and cursorX < maxX and cursorY < maxY and dist < menuFocusDist then
 					session.menuFocus = k
 					session.menuCursorX = cursorX
 					session.menuCursorY = cursorY
@@ -434,17 +470,12 @@ if CLIENT then
 		end
 	end
 	
-	--On some controllers (Vive) the trigger picks things up too and the grip is the use button
-	local gripIsTrigger = false
-	
 	hook.Add("VRMod_Input","ui",function(action, pressed)
 		if action == "boolean_right_pickup" then
-			local changed = session.changedInputs
-			gripIsTrigger = pressed and changed and changed.boolean_primaryfire and true or not pressed and gripIsTrigger
-			if not gripIsTrigger then
+			if not session.gripIsTrigger then
 				Grab(pressed)
 			end
-		elseif action == "boolean_use" and gripIsTrigger then
+		elseif action == "boolean_use" and session.gripIsTrigger then
 			Grab(pressed)
 		end
 		local button = action == "boolean_primaryfire" and MOUSE_LEFT or action == "boolean_left_primaryfire" and MOUSE_RIGHT
@@ -466,9 +497,9 @@ if CLIENT then
 			if rightClicking then return false end
 		end
 		if session.menuFocus and menuActions[action] and session.input[action] then return false end
-		if (action == "boolean_right_pickup" or action == "boolean_use" and gripIsTrigger) and session.input[action] then --moves the menu
+		if (action == "boolean_right_pickup" or action == "boolean_use" and session.gripIsTrigger) and session.input[action] then --moves the menu
 			local menu = menus[session.menuFocus]
-			if menu and menu.attachment == 4 then return false end
+			if IsMovable(menu) then return false end
 		end
 	end)
 	

@@ -34,7 +34,7 @@ surface.CreateFont("vrmod_hand", { font = "Roboto", size = 30, weight = 600, ant
 
 local maxEntries = 6
 local newTime = 2 --seconds that a new entry stays bright
-local lookAngle = math.cos(math.rad(13))
+local lookAngle = 13
 local colText, colBack = Color(240,242,247), Color(0,0,0)
 local colTip, colTipText = Color(250,250,200), Color(0,0,0)
 local colEnemy, colFriend = Color(250,80,80), Color(80,210,80)
@@ -225,6 +225,22 @@ local function DrawAll(tipText)
 	end
 end
 
+--Where a panel above a hand is, turned to the head, and whether the player looks at it.
+--height: of the panel, tolerance: 1 is normal
+function session.GetHandPanel(hand, height, tolerance)
+	local hmd = session.tracking.hmd
+	local pos = hand.pos + Vector(0,0,5)
+	local view = pos - hmd.pos
+	local viewAng = view:Angle()
+	local ang = Angle(0, viewAng.yaw-90, 90-math.Clamp(math.NormalizeAngle(viewAng.pitch), -80, 80))
+	local forward, limit = hmd.ang:Forward(), math.cos(math.rad(lookAngle*(tolerance or 1)))
+	local looking = view:GetNormalized():Dot(forward) > limit
+	if not looking and height then --Right() is down
+		looking = (view-ang:Right()*height*0.5):GetNormalized():Dot(forward) > limit or (view-ang:Right()*height):GetNormalized():Dot(forward) > limit
+	end
+	return pos, ang, looking
+end
+
 --once per frame: what is shown, where, and how bright
 local drawPos, drawAng, drawTip
 hook.Add("VRMod_PreRender","vrmod_hand",function()
@@ -243,14 +259,11 @@ hook.Add("VRMod_PreRender","vrmod_hand",function()
 		alpha = 0
 		return
 	end
-	local pos = hand.pos + Vector(0,0,5)
-	local view = pos - hmd.pos
-	local looking = view:GetNormalized():Dot(hmd.ang:Forward()) > lookAngle
+	local pos, ang, looking = session.GetHandPanel(hand)
 	local new = entries[1] and now - entries[1].added < newTime
 	local target = (looking or new) and 1 or math.Clamp(settings.vrmod_hand_dim or 0.35, 0, 1)
 	alpha = math.Approach(alpha, target, RealFrameTime()*(target > alpha and 6 or 1.5))
-	view = view:Angle()
-	drawPos, drawAng = pos, Angle(0, view.yaw-90, 90-math.Clamp(math.NormalizeAngle(view.pitch), -80, 80))
+	drawPos, drawAng = pos, ang
 end)
 
 hook.Add("PostDrawTranslucentRenderables","vrmod_hand",function(depth, sky)

@@ -16,7 +16,11 @@ if CLIENT then
 		if bDrop then
 			net.WriteVector(pose.vel)
 			net.WriteVector(pose.angvel)
-			session[bLeftHand and "heldEntityLeft" or "heldEntityRight"] = nil
+			local field = bLeftHand and "heldEntityLeft" or "heldEntityRight"
+			if IsValid(session[field]) then
+				vrmod.GrabFeedback(bLeftHand, "release", session[field])
+			end
+			session[field] = nil
 		end
 		net.SendToServer()
 	end
@@ -60,6 +64,7 @@ if CLIENT then
 			ent.VRPickupRenderOverride = ent.RenderOverride
 			if ply == LocalPlayer() then
 				session[bLeftHand and "heldEntityLeft" or "heldEntityRight"]  = ent
+				vrmod.GrabFeedback(bLeftHand, "grab", ent)
 			end
 			--]]
 			hook.Call("VRMod_Pickup", nil, ply, ent)

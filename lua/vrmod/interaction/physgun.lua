@@ -4,7 +4,8 @@
 
 	stick of the same hand	up and down moves the object away and closer
 	grip of the same hand	freezes the object and lets go, also when the trigger is still held
-	use + walking stick		turns the object (use is also on the grip of the other hand, or hold it before grabbing)
+	grip of the other hand	hold it to turn the object with the walking stick. Otherwise that stick still walks
+							(controllers without a pickup action on the grip: hold use before grabbing)
 
 	session.GetPhysgunTarget()	the object that is held, or nil
 
@@ -36,12 +37,21 @@ local target = nil --entity index
 local freezeUntil = nil --freezing: until then secondary fire is pressed, after that the trigger is held back until it is let go
 local blocked = {} --actions of the grip press that froze something, until the button is up
 local wheel = 0
+local hideUse = false --from the game, until it is let go
 
 local wheelsPerSecond = 20 --at full stick, one step is about 20 units
 local freezeTime = 0.1
 
+local function SetTarget(index)
+	local before = target
+	target = index
+	if (index ~= nil) ~= (before ~= nil) then
+		vrmod.GrabFeedback(false, index and "grab" or "release", Entity(index or before))
+	end
+end
+
 net.Receive("vrmod_physgun",function()
-	target = net.ReadBool() and net.ReadUInt(13) or nil
+	SetTarget(net.ReadBool() and net.ReadUInt(13) or nil)
 end)
 
 function session.GetPhysgunTarget()
@@ -53,9 +63,11 @@ function session.GetPhysgunTarget()
 	return ent
 end
 
---the walking stick turns the object
+--The walking stick turns the object. Use is on both grips: the one of the hand with the gun doesn't count.
 function session.IsPhysgunRotating()
-	return session.input.boolean_use and not blocked.boolean_use and session.GetPhysgunTarget() ~= nil or false
+	local input = session.input
+	if not input.boolean_use or blocked.boolean_use or input.boolean_right_pickup and not input.boolean_left_pickup and not session.gripIsTrigger then return false end
+	return session.GetPhysgunTarget() ~= nil
 end
 
 local function Freeze()
@@ -92,12 +104,21 @@ hook.Add("VRMod_PreRender","vrmod_physgun",function()
 	end
 	if not session.input.boolean_primaryfire then --not when the server says so, the trigger may be pulled again before
 		freezeUntil = nil
-		target = nil
+		SetTarget(nil)
 	end
 end)
 
 hook.Add("CreateMove","vrmod_physgun",function(cmd)
 	if not session.active then return end
+	local held, rotating = session.GetPhysgunTarget() ~= nil, session.IsPhysgunRotating()
+	if held then
+		hideUse = not rotating
+	elseif not session.input.boolean_use then
+		hideUse = false
+	end
+	if hideUse then --The game would turn the object and stop the player. Not back after dropping it: that would be a new press
+		cmd:SetButtons(bit.band(cmd:GetButtons(), bit.bnot(IN_USE)))
+	end
 	if freezeUntil then
 		if RealTime() < freezeUntil then
 			cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_ATTACK, IN_ATTACK2))
@@ -106,11 +127,11 @@ hook.Add("CreateMove","vrmod_physgun",function(cmd)
 		end
 		return
 	end
-	if not session.GetPhysgunTarget() then
+	if not held then
 		wheel = 0
 		return
 	end
-	if session.IsPhysgunRotating() then
+	if rotating then
 		local stick = session.input.vector2_walkdirection
 		cmd:SetMouseX(stick.x*50)
 		cmd:SetMouseY(stick.y*-50)
@@ -132,5 +153,5 @@ end)
 
 hook.Add("VRMod_Exit","vrmod_physgun",function(ply)
 	if ply ~= LocalPlayer() then return end
-	target, freezeUntil, blocked = nil, nil, {}
+	target, freezeUntil, blocked, hideUse = nil, nil, {}, false
 end)

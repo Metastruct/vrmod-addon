@@ -259,7 +259,7 @@ hook.Add("VRMod_Input","teleport",function(action, pressed)
 	end
 	local target = beams[ply] and beams[ply].target
 	StopOwn()
-	if target then
+	if target and not ply:InVehicle() then
 		net.Start("vrmod_teleport")
 		net.WriteVector(target)
 		net.SendToServer()

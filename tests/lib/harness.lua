@@ -122,10 +122,12 @@ function H.startVR(c, poses, convars)
 	H.ok(c.vr and c.vr.running, c.name .. " did not start VR: " .. tostring(c.lastPrint))
 end
 function H.stopVR(c) c.env.RunConsoleCommand("vrmod_exit") c.world:step(5) end
+-- like the module: these are in both action sets, the table has the state of the driving one, only the changes are right
+local inBothSets = { boolean_spawnmenu = true, boolean_mute = true, boolean_left_pickup = true, boolean_right_pickup = true }
 function H.press(c, action, down)
 	if not c.vr then return end
 	c.vr.changed = { [action] = down ~= false }
-	c.vr.input[action] = down ~= false
+	c.vr.input[action] = down ~= false and not inBothSets[action]
 	c.world:step(1)
 	c.vr.changed = {}
 end

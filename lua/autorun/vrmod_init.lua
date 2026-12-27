@@ -2,14 +2,15 @@
 local files = {
 	core = { "state", "api", "session", "network", "cardboard" },
 	input = { "bindings", "action_editor", "actions", "locomotion", "teleport", "auto_sprint", "seated", "microphone", "menu_button" },
-	ui = { "panels", "menu_api", "main_menu", "controls_page", "settings", "popups", "spawnmenu", "keyboard", "chat", "scoreboard", "weapon_select", "height_adjust",
-		"hud", "quick_menu", "quick_menu_custom", "object_menu", "focus_hint", "hand_info", "voice_bubble", "worldtips", "map_browser", "help_speech", "changelog", "halos" },
+	ui = { "panels", "menu_api", "main_menu", "controls_page", "settings", "popups", "spawnmenu", "keyboard", "chat", "scoreboard", "weapon_select", "mirror", "height_adjust",
+		"hud", "quick_menu", "quick_menu_custom", "object_menu", "focus_hint", "hand_info", "hand_chat", "voice_bubble", "worldtips", "map_browser", "help_speech", "changelog", "halos" },
 	body = { "bonemath", "character", "full_body", "hands", "playermodel", "face_tracking" },
-	interaction = { "pickup", "pickup_arcvr", "climbing", "doors", "flashlight", "physgun", "viewmodel_info" },
+	interaction = { "grab_feedback", "pickup", "pickup_arcvr", "climbing", "doors", "flashlight", "physgun", "viewmodel_info" },
+	hacks = { "spawn_with_toolgun" },
 	pages = { "settings_page" },
 }
 
-for _,folder in ipairs({"core", "input", "ui", "body", "interaction", "pages"}) do
+for _,folder in ipairs({"core", "input", "ui", "body", "interaction", "hacks", "pages"}) do
 	for _,name in ipairs(files[folder]) do
 		local path = "vrmod/"..folder.."/"..name..".lua"
 		AddCSLuaFile(path)

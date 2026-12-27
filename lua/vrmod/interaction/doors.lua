@@ -47,6 +47,7 @@ if CLIENT then
 	local function releaseHand(hand)
 		if hand.grabbing then
 			hand.grabbing = false
+			vrmod.GrabFeedback(hand == hands[1], "release", hand.grabEnt)
 			hand.lerpStartTime = SysTime()
 			hand.lerpStartPos, hand.lerpStartAng = hand.getFunc()
 		end
@@ -118,6 +119,7 @@ if CLIENT then
 					end
 					if closestDist < 64 then
 						hand.grabbing = true
+						vrmod.GrabFeedback(hand == hands[1], "grab", closestEnt)
 						hand.blockUse = false
 						hand.grabEnt = closestEnt
 						hand.grabPoint = closestGrabPoint

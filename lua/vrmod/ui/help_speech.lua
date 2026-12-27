@@ -32,6 +32,15 @@ local function CreateHead(pos)
 			head:ManipulateBoneScale(i, Vector(0,0,0))
 		end
 	end
+	--what is left of the body hangs below the chin
+	local up = Vector(0,0,1)
+	function head:RenderOverride()
+		local clipping = render.EnableClipping(true)
+		render.PushCustomClipPlane(up, self.vrmod_clip or 0)
+		self:DrawModel()
+		render.PopCustomClipPlane()
+		render.EnableClipping(clipping)
+	end
 	head:SetPos(pos)
 	head:SetupBones()
 	local mtx = head:GetBoneMatrix(headBone)
@@ -66,6 +75,7 @@ function meta:Think()
 	local head = self.head
 	if IsValid(head) then
 		local ang = Angle(0, (hmd.pos - self.pos):Angle().yaw, 0) --face the player
+		head.vrmod_clip = self.pos.z - 3
 		head:SetAngles(ang)
 		head:SetPos(self.pos - LocalToWorld(head.vrmod_headOffset, Angle(0,0,0), Vector(0,0,0), ang))
 		if head.vrmod_jaw then

@@ -280,6 +280,42 @@ if CLIENT then
 		return math.pow(2, math.ceil(math.log(x,2)))
 	end
 	
+	--The buttons need some help, the second table of the module is what the runtime says has changed:
+	--xrizer forgets to tell that a button was let go when an action is on both hands (use), it would stay pressed for the game.
+	--Actions that are in both action sets (menu, microphone, pickup) have the state of the driving one in the first table,
+	--always false on foot. Only what has changed is right for them.
+	local held = {} --what the rest of vrmod knows
+	local reliable = {} --the first table showed it as pressed
+	local function UpdateInput()
+		local input, runtimeChanged = VRMOD_GetActions()
+		local changed = {}
+		for action, value in pairs(input) do
+			if not isbool(value) then continue end
+			local before = held[action] or false
+			local now = before
+			if value then
+				now, reliable[action] = true, true
+			elseif runtimeChanged[action] ~= nil then
+				now, reliable[action] = runtimeChanged[action], false
+			elseif reliable[action] then
+				now = false
+			end
+			if now ~= before then
+				changed[action] = now
+				held[action] = now
+			end
+		end
+		for action, value in pairs(held) do --not inside of the loop above
+			if input[action] ~= nil then
+				input[action] = value
+			end
+		end
+		if changed.boolean_right_pickup then --on some controllers (Vive) the trigger picks things up too and the grip is use
+			session.gripIsTrigger = changed.boolean_primaryfire or false
+		end
+		session.input, session.changedInputs = input, changed
+	end
+
 	function VRUtilClientStart()
 		local error = vrmod.GetStartupError()
 		if error then
@@ -349,7 +385,8 @@ if CLIENT then
 		VRMOD_SetActionManifest("vrmod/vrmod_action_manifest.txt")
 		VRMOD_SetActiveActionSets("/actions/base", LocalPlayer():InVehicle() and "/actions/driving" or "/actions/main")
 		VRUtilLoadCustomActions()
-		session.input, session.changedInputs = VRMOD_GetActions() --make inputs immediately available
+		held, reliable = {}, {}
+		UpdateInput() --make inputs immediately available
 		
 		--start transmit loop and send join msg to server
 		VRUtilNetworkInit() 
@@ -465,7 +502,7 @@ if CLIENT then
 			hook.Call("VRMod_Tracking")
 			
 			--handle input
-			session.input, session.changedInputs = VRMOD_GetActions()
+			UpdateInput()
 			for k,v in pairs(session.changedInputs) do
 				hook.Call("VRMod_Input",nil,k,v)
 			end
@@ -538,6 +575,7 @@ if CLIENT then
 				session.view.fov = hfovLeft
 				session.view.aspectratio = aspectLeft
 				hook.Call("VRMod_PreRender")
+				hook.Call("VRMod_BeforeEye", nil, false)
 				render.RenderView(session.view)
 				-- right
 				
@@ -546,6 +584,7 @@ if CLIENT then
 				session.view.fov = hfovRight
 				session.view.aspectratio = aspectRight
 				hook.Call("VRMod_PreRenderRight")
+				hook.Call("VRMod_BeforeEye", nil, true)
 				render.RenderView(session.view)
 				--
 				if not LocalPlayer():Alive() then

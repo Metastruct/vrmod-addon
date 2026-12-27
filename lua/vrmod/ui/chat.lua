@@ -10,7 +10,9 @@ if SERVER then return end
 									call vrmod.CloseChat() when the player closes it
 	hook VRMod_CloseChat()			close it again, only runs if your chat is open
 	hook VRMod_ChatMessage(parts)	a new message, parts is what chat.AddText gets, with players replaced by their
-									color and name. Return true to keep it out of the vr chat
+									color and name. Return true to keep it out of the vr chat, also of the one above the
+									left hand (ui/hand_chat.lua). parts.time is RealTime(), parts.player the first player
+									in it (nil if there is none), parts.color their color
 	vrmod.OpenChat(), vrmod.CloseChat(), vrmod.IsChatOpen()
 	vrmod.GetChatLog()				the last messages, oldest first
 
@@ -74,6 +76,7 @@ local function Append(parts)
 end
 
 local function AddMessage(parts)
+	parts.time = RealTime()
 	if hook.Run("VRMod_ChatMessage", parts) == true then return end
 	chatLog[#chatLog+1] = parts
 	if #chatLog > maxMessages then
@@ -98,7 +101,11 @@ chat.AddText = function(...)
 	for i = 1,select("#", ...) do
 		local part = select(i, ...)
 		if isentity(part) and IsValid(part) and part:IsPlayer() then
-			parts[#parts+1] = GAMEMODE:GetTeamColor(part)
+			local color = GAMEMODE:GetTeamColor(part)
+			if not parts.player then
+				parts.player, parts.color = part, color
+			end
+			parts[#parts+1] = color
 			parts[#parts+1] = part:Nick()
 		else
 			parts[#parts+1] = IsColor(part) and part or tostring(part)

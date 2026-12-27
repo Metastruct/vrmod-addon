@@ -543,7 +543,7 @@ if CLIENT then
 		local posed = charinfo.frameNumber == frameNumber --already done for this frame
 		if ply == LocalPlayer() then
 			local ep = EyePos()
-			local hide = (ep == session.eyePosLeft or ep == session.eyePosRight) and ply:GetViewEntity() == ply
+			local hide = not session.showHead and (ep == session.eyePosLeft or ep == session.eyePosRight) and ply:GetViewEntity() == ply
 			ply:ManipulateBoneScale(charinfo.bones.b_head, hide and zeroVec or oneVec)
 		end
 		

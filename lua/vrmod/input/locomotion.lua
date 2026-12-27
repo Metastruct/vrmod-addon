@@ -119,7 +119,7 @@ local function start()
 			cmd:SetForwardMove( math.abs(stick.y) > 0.5 and stick.y or 0 )
 			cmd:SetSideMove( math.abs(stick.x) > 0.5 and stick.x or 0 )
 			originVelocity = ply:GetVelocity()
-			if convarValues.analogWalk and StickAmount(stick) > walkUntil and bit.band(cmd:GetButtons(), IN_USE) == 0 then
+			if convarValues.analogWalk and StickAmount(stick) > walkUntil then
 				cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_SPEED))
 			end
 			return
@@ -130,8 +130,8 @@ local function start()
 			local distance = math.sqrt(stick.x*stick.x + stick.y*stick.y)
 			local speed = StickSpeed(ply, StickAmount(stick), session.input.boolean_sprint, session.input.boolean_slowwalk)
 			stickMove = distance > 0 and Vector(stick.y, -stick.x, 0)*(speed/distance) or zeroVec
-			--the game only allows more than walking speed with this button. With use it snaps the angles of the physgun
-			if speed > ply:GetWalkSpeed() and not crouching and bit.band(cmd:GetButtons(), IN_USE) == 0 then
+			--the game only allows more than walking speed with this button
+			if speed > ply:GetWalkSpeed() and not crouching then
 				cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_SPEED))
 			end
 		else

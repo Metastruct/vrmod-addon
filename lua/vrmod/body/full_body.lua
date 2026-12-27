@@ -746,7 +746,7 @@ local function Start( ply )
 		hook.Add("PrePlayerDraw","fbt_test_preplayerdraw",function( player )
 			if player ~= ply then return end
 			local eyePos = EyePos()
-			ply:ManipulateBoneScale( info.boneids.head, (eyePos == session.eyePosLeft or eyePos == session.eyePosRight) and ply:GetViewEntity() == ply and zeroVec or Vector(1,1,1) )
+			ply:ManipulateBoneScale( info.boneids.head, not session.showHead and (eyePos == session.eyePosLeft or eyePos == session.eyePosRight) and ply:GetViewEntity() == ply and zeroVec or Vector(1,1,1) )
 		end)
 	end
 end

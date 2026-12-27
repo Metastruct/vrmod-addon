@@ -1,128 +1,193 @@
 if SERVER then return end
 
+--Height adjustment: a window to the left with a talking head above it that explains what to do, and the mirror in front.
+--It measures the eye height after a countdown. Standing sets the scale of the world, sitting adds an offset.
+
 local session = vrmod.state.session
 
 local convars, convarValues = vrmod.GetConvars()
 
-function VRUtilOpenHeightMenu()
-	if not session.threePoints or VRUtilIsMenuOpen("heightmenu") then return end
-	
-	--create mirror
-	
-	rt_mirror = GetRenderTarget( "rt_vrmod_heightcalmirror", 2048, 2048)
-	mat_mirror = CreateMaterial("mat_vrmod_heightcalmirror", "Core_DX90", {["$basetexture"] = "rt_vrmod_heightcalmirror", ["$model"] = "1"})
-	
-	local mirrorYaw = 0
-	
-	hook.Add( "PreDrawTranslucentRenderables", "vrmodheightmirror", function(depth, skybox) 
-		if depth or skybox or not (EyePos()==session.eyePosLeft or EyePos()==session.eyePosRight) then return end
-	
-		local ad = math.AngleDifference(EyeAngles().yaw, mirrorYaw)
-		if math.abs(ad) > 45 then
-			mirrorYaw = mirrorYaw + (ad > 0 and 45 or -45)
-		end
-	
-		local mirrorPos = Vector(session.tracking.hmd.pos.x, session.tracking.hmd.pos.y, session.origin.z + 45) + Angle(0,mirrorYaw,0):Forward()*50
-		local mirrorAng = Angle(0,mirrorYaw-90,90)
-		
-		session.menus.heightmenu.pos = mirrorPos + Vector(0,0,30) + mirrorAng:Forward()*-15
-		session.menus.heightmenu.ang = mirrorAng
-		
-		local camPos = LocalToWorld( WorldToLocal( EyePos(), Angle(), mirrorPos, mirrorAng) * Vector(1,1,-1), Angle(), mirrorPos, mirrorAng)
-		local camAng = EyeAngles()
-		camAng = Angle(camAng.pitch, mirrorAng.yaw + (mirrorAng.yaw - camAng.yaw), 180-camAng.roll)
-	
-		cam.Start({x = 0, y = 0, w = 2048, h = 2048, type = "3D", fov = session.view.fov, aspect = -session.view.aspectratio, origin = camPos, angles = camAng})
-			render.PushRenderTarget(rt_mirror)
-				render.Clear(200,230,255,0,true,true)
-				render.CullMode(1)
-					local alloworig = session.allowPlayerDraw
-					session.allowPlayerDraw = true
-					cam.Start3D() cam.End3D()
-					local ogEyePos = EyePos
-					EyePos = function() return Vector(0,0,0) end
-					local ogRenderOverride = LocalPlayer().RenderOverride
-					LocalPlayer().RenderOverride = nil
-					render.SuppressEngineLighting(true)
-					LocalPlayer():DrawModel()
-					render.SuppressEngineLighting(false)
-					EyePos = ogEyePos
-					LocalPlayer().RenderOverride = ogRenderOverride
-					session.allowPlayerDraw = alloworig
-					cam.Start3D() cam.End3D()
-				render.CullMode(0)
-			render.PopRenderTarget()
-		cam.End3D()
-	
-		render.SetMaterial(mat_mirror)
-		render.DrawQuadEasy(mirrorPos,mirrorAng:Up(),30,60,Color(255,255,255,255),0)
+local menuUid = "heightmenu"
+local width, height, scale = 900, 640, 0.034
+local eyeHeight = 66.8 --of the player in the game, standing
+local countdown = 3
+local maxDistance = 120 --walking away closes it
+local limits = { standing = { 0.9, 2.3 }, sitting = { 0.4, 1.7 } } --meters, anything else is a mistake or a wrong floor
+local colGood, colBad = Color(110,220,130), Color(255,110,90)
 
-	end )
+local steps = {
+	"1. Choose \"I am standing\" or \"I am sitting\"",
+	"2. Look straight ahead and hold still for three beeps",
+	"3. Check yourself in the mirror, then press Done",
+	"    Both triggers together measure again",
+}
 
-	--create controls
-	
-	VRUtilMenuOpen("heightmenu", 300, 512, nil, 0, Vector(), Angle(), 0.1, true, function()
-		hook.Remove("PreDrawTranslucentRenderables", "vrmodheightmirror")
-		hook.Remove("VRMod_Input","vrmodheightmenuinput")
-	end)
-	
-	local buttons, renderControls
-	buttons = {
-		{x=250,y=0,w=50,h=50,text="X",font="Trebuchet24",text_x=25,text_y=15,enabled=true,fn=function()
-			VRUtilMenuClose("heightmenu")
-			convars.vrmod_heightmenu:SetBool(false) 
-		end},
-		{x=250,y=200,w=50,h=50,text="+",font="Trebuchet24",text_x=25,text_y=15,enabled=not convarValues.vrmod_seated,fn=function()
-			session.scale = session.scale + 0.5
-			convars.vrmod_scale:SetFloat(session.scale)
-		end},
-		{x=250,y=255,w=50,h=50,text="Auto\nScale",font="Trebuchet24",text_x=25,text_y=0,enabled=not convarValues.vrmod_seated,fn=function()
-			session.scale = 66.8 / ((session.tracking.hmd.pos.z-session.origin.z)/session.scale)
-			convars.vrmod_scale:SetFloat(session.scale)
-		end},
-		{x=250,y=310,w=50,h=50,text="-",font="Trebuchet24",text_x=25,text_y=15,enabled=not convarValues.vrmod_seated,fn=function()
-			session.scale = session.scale - 0.5
-			convars.vrmod_scale:SetFloat(session.scale)
-		end},
-		{x=0,y=200,w=50,h=50,text=convarValues.vrmod_seated and "Disable\nSeated\nOffset" or "Enable\nSeated\nOffset",font="Trebuchet18",text_x=25,text_y=-2,enabled=true,fn=function()
-			buttons[5].text = (not convarValues.vrmod_seated) and "Disable\nSeated\nOffset" or "Enable\nSeated\nOffset"
-			buttons[2].enabled = convarValues.vrmod_seated
-			buttons[3].enabled = convarValues.vrmod_seated
-			buttons[4].enabled = convarValues.vrmod_seated
-			buttons[6].enabled = not convarValues.vrmod_seated
-			convars.vrmod_seated:SetBool(not convarValues.vrmod_seated)
-			renderControls()
-		end},
-		{x=0,y=255,w=50,h=50,text="Auto\nOffset",font="Trebuchet18",text_x=25,text_y=5,enabled=convarValues.vrmod_seated,fn=function() 
-			convars.vrmod_seatedoffset:SetFloat(66.8 - (session.tracking.hmd.pos.z-convarValues.vrmod_seatedoffset-session.origin.z)) 
-		end},
-	}
-	
-	renderControls = function()
-		VRUtilMenuRenderStart("heightmenu")
-		surface.SetDrawColor(0,0,0,255)
-		draw.DrawText( "note: you must disable seated mode\nand stand up irl when adjusting scale", "Trebuchet18", 3, -2, Color( 0, 0, 0, 255 ), TEXT_ALIGN_LEFT)
-		for k,v in ipairs(buttons) do
-			surface.SetDrawColor(0,0,0,v.enabled and 255 or 128)
-			surface.DrawRect(v.x,v.y,v.w,v.h)
-			draw.DrawText( v.text, v.font, v.x+v.text_x, v.y+v.text_y, Color( 255, 255, 255, 255 ), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER )
-		end
-		VRUtilMenuRenderEnd()
+local measuring --{ sitting, start, beeps, sum, count }
+local message, messageColor
+local speech
+local openedMirror = false
+
+--without the seated offset and crouching, in units
+local function RealHeight()
+	return session.tracking.hmd.pos.z - session.origin.z - session.GetHeightOffset()
+end
+
+--the seat decides where the head is, and it can be tilted
+local function CanMeasure()
+	if not LocalPlayer():InVehicle() then return true end
+	message, messageColor = "This doesn't work in a vehicle", colBad
+	surface.PlaySound("buttons/button10.wav")
+	return false
+end
+
+local function StartMeasuring(sitting)
+	if not CanMeasure() then return end
+	measuring = { sitting = sitting, start = RealTime(), beeps = 0, sum = 0, count = 0 }
+end
+
+local function Finish()
+	local sitting = measuring.sitting
+	local units = measuring.sum/measuring.count
+	measuring = nil
+	local meters = units/session.scale
+	local limit = limits[sitting and "sitting" or "standing"]
+	if meters < limit[1] or meters > limit[2] then
+		message, messageColor = string.format("%.2f m can't be right. Is the floor of the headset set up?", meters), colBad
+		surface.PlaySound("buttons/button10.wav")
+		return
 	end
-	
-	renderControls()
-	
-	hook.Add("VRMod_Input","vrmodheightmenuinput",function(action, pressed)
-		if session.menuFocus == "heightmenu" and action == "boolean_primaryfire" and pressed then
-			for k,v in ipairs(buttons) do
-				if v.enabled and session.menuCursorX > v.x and session.menuCursorX < v.x+v.w and session.menuCursorY > v.y and session.menuCursorY < v.y+v.h then
-					vrmod.MenuFeedback("click")
-					v.fn()
-				end
-			end
+	if sitting then
+		convars.vrmod_seatedoffset:SetFloat(eyeHeight-units)
+	else
+		session.scale = eyeHeight/meters
+		convars.vrmod_scale:SetFloat(session.scale)
+	end
+	convars.vrmod_seated:SetBool(sitting)
+	message, messageColor = string.format("Done, your eyes are at %.2f m", meters), colGood
+	surface.PlaySound("garrysmod/content_downloaded.wav")
+end
+
+local function Think()
+	local pos, ang, menuScale = session.GetMenuTransform(menuUid)
+	local hmd = session.tracking.hmd
+	if not pos or not hmd then return end
+	local center = pos + ang:Forward()*width*menuScale*0.5
+	if (center-hmd.pos):Length2D() > maxDistance then
+		VRUtilMenuClose(menuUid)
+		return
+	end
+	if speech then --above the window, also while that is moved
+		speech.pos = center - ang:Right()*7
+	end
+	if not measuring then return end
+	if LocalPlayer():InVehicle() then
+		measuring = nil
+		return
+	end
+	local time = RealTime()-measuring.start
+	if time >= measuring.beeps and measuring.beeps < countdown then
+		measuring.beeps = measuring.beeps+1
+		surface.PlaySound("buttons/blip1.wav")
+	end
+	if time > countdown-0.5 then
+		measuring.sum, measuring.count = measuring.sum+RealHeight(), measuring.count+1
+	end
+	if time >= countdown then
+		Finish()
+	end
+end
+
+--finer than the measurement
+local function Adjust(direction)
+	if not CanMeasure() then return end
+	if convarValues.vrmod_seated then
+		convars.vrmod_seatedoffset:SetFloat(convarValues.vrmod_seatedoffset+direction)
+	else
+		session.scale = math.max(session.scale+direction*0.5, 1)
+		convars.vrmod_scale:SetFloat(session.scale)
+	end
+end
+
+local function StatusText()
+	if measuring then
+		return "Look straight ahead and hold still: "..math.max(math.ceil(countdown-(RealTime()-measuring.start)), 1), color_white
+	end
+	if message then return message, messageColor end
+	return string.format("Now %s, your eyes are at %.2f m", convarValues.vrmod_seated and "sitting" or "standing", RealHeight()/session.scale), session.menuColors.dim
+end
+
+local function CreatePanel()
+	local colors = session.menuColors
+	local panel = vgui.Create("DPanel")
+	panel:SetPos(0,0)
+	panel:SetSize(width, height)
+	function panel:Paint(w, h)
+		draw.RoundedBox(24, 0, 0, w, h, colors.back)
+		draw.SimpleText("Height adjustment", "vrmod_fbt_title", 36, 24, Color(120,200,255), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+		for i,line in ipairs(steps) do
+			draw.SimpleText(line, "vrmod_height_text", 36, 68+i*44, colors.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+		end
+		draw.RoundedBox(8, 36, 300, w-72, 56, colors.side)
+		local text, color = StatusText()
+		draw.SimpleText(text, "vrmod_height_text", w/2, 328, color, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+	local function Add(title, icon, x, y, w, h, func, lit)
+		local button = session.MenuButton(panel, title, icon, func)
+		button:SetPos(x, y)
+		button:SetSize(w, h)
+		button.lit = lit
+	end
+	local half = (width-72-16)/2
+	Add("X", nil, width-36-56, 24, 56, 56, function() VRUtilMenuClose(menuUid) end)
+	Add("I am standing", "icon16/user.png", 36, 376, half, 72, function() StartMeasuring(false) end, function() return not convarValues.vrmod_seated end)
+	Add("I am sitting", "icon16/user_gray.png", 36+half+16, 376, half, 72, function() StartMeasuring(true) end, function() return convarValues.vrmod_seated end)
+	Add("A bit lower", "icon16/arrow_down.png", 36, 464, half, 56, function() Adjust(-1) end)
+	Add("A bit higher", "icon16/arrow_up.png", 36+half+16, 464, half, 56, function() Adjust(1) end)
+	local third = (width-72-32)/3
+	Add("Mirror", "icon16/user_comment.png", 36, 544, third, 64, vrmod.ToggleMirror, vrmod.IsMirrorOpen)
+	Add("Show at start", "icon16/control_play_blue.png", 36+third+16, 544, third, 64, function()
+		convars.vrmod_heightmenu:SetBool(not convars.vrmod_heightmenu:GetBool())
+	end, function() return convars.vrmod_heightmenu:GetBool() end)
+	Add("Done", "icon16/accept.png", 36+(third+16)*2, 544, third, 64, function()
+		convars.vrmod_heightmenu:SetBool(false)
+		VRUtilMenuClose(menuUid)
+	end)
+	return panel
+end
+
+surface.CreateFont("vrmod_height_text", { font = "Roboto", size = 32, weight = 500, antialias = true, extended = true })
+
+function VRUtilOpenHeightMenu()
+	if not session.threePoints or VRUtilIsMenuOpen(menuUid) then return end
+	measuring, message = nil, nil
+	openedMirror = not vrmod.IsMirrorOpen()
+	if openedMirror then
+		vrmod.OpenMirror()
+	end
+	local panel = CreatePanel()
+	local pos, ang = session.PlaceMenu(width, height, scale, Vector(30,30,-6), Angle(0,-45,82)) --to the left, turned to the player
+	VRUtilMenuOpen(menuUid, width, height, panel, 4, pos, ang, scale, true, function()
+		hook.Remove("VRMod_PreRender","vrmod_height")
+		hook.Remove("VRMod_Input","vrmod_height")
+		measuring = nil
+		if speech then
+			speech:Remove()
+			speech = nil
+		end
+		panel:Remove()
+		if openedMirror and vrmod.IsMirrorOpen() then
+			vrmod.CloseMirror()
 		end
 	end)
-
+	speech = vrmod.CreateHelpSpeech("height_adjustment", session.tracking.hmd.pos)
+	hook.Add("VRMod_PreRender","vrmod_height",Think)
+	hook.Add("VRMod_Input","vrmod_height",function(action, pressed)
+		if not pressed or measuring or session.menuFocus then return end --the triggers click in menus
+		if (action == "boolean_primaryfire" or action == "boolean_left_primaryfire") and session.input.boolean_primaryfire and session.input.boolean_left_primaryfire then
+			StartMeasuring(convarValues.vrmod_seated)
+		end
+	end)
+	Think()
 end
 
 hook.Add("VRMod_Start","vrmod_OpenHeightMenuOnStartup",function(ply)

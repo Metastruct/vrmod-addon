@@ -6,6 +6,11 @@ local session = vrmod.state.session
 local _, convarValues = vrmod.GetConvars()
 local seatedOffset, crouchOffset = Vector(), Vector()
 
+--what is added to the tracked height, in units
+function session.GetHeightOffset()
+	return seatedOffset.z + crouchOffset.z
+end
+
 local function updateOffsetHook()
 	seatedOffset.z = convarValues.vrmod_seated and convarValues.vrmod_seatedoffset or 0
 	if seatedOffset.z == 0 and crouchOffset.z == 0 then
@@ -14,8 +19,12 @@ local function updateOffsetHook()
 	end
 	hook.Add("VRMod_Tracking","seatedmode",function()
 		session.tracking.hmd.pos = session.tracking.hmd.pos + seatedOffset + crouchOffset
-		session.tracking.pose_lefthand.pos = session.tracking.pose_lefthand.pos + seatedOffset + crouchOffset
-		session.tracking.pose_righthand.pos = session.tracking.pose_righthand.pos + seatedOffset + crouchOffset
+		for _,name in ipairs({"pose_lefthand", "pose_righthand"}) do
+			local pose = session.tracking[name]
+			if not pose.simulatedPos then --a missing controller already follows the head, see core/session.lua
+				pose.pos = pose.pos + seatedOffset + crouchOffset
+			end
+		end
 	end)
 end
 

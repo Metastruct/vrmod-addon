@@ -837,6 +837,7 @@ if CLIENT then
 								targetPoses[hand].pos = handTargetPos
 								targetPoses[hand].ang = handTargetAng
 								targetPoses[hand].hold = true
+								vrmod.GrabFeedback(hand == 1, "grab")
 								refHand = hand
 								refPos = handPose.pos - session.origin
 								refOrigin = session.origin
@@ -885,6 +886,9 @@ if CLIENT then
 						end
 					end
 				elseif refHand then
+					if targetPoses[hand].hold then
+						vrmod.GrabFeedback(hand == 1, "release")
+					end
 					targetPoses[hand].hold = false
 					targetPoses[hand].time = targetPoses[hand].pos and SysTime() or 0
 					if targetPoses[3-hand].hold then

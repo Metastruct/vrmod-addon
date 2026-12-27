@@ -7,6 +7,11 @@ local convars = vrmod.GetConvars()
 
 local icons = {
 	vrmod_ui_haptics = "transmit",
+	vrmod_grab_haptics = "transmit",
+	vrmod_hack_spawn_toolgun = "wand",
+	vrmod_mirror_follow = "anchor",
+	vrmod_mirror_world = "world",
+	vrmod_mirror_size = "zoom",
 	vrmod_ui_sounds = "sound",
 	vrmod_menu_position = "application_double",
 	vrmod_quickmenu = "arrow_out",
@@ -33,6 +38,10 @@ local icons = {
 	vrmod_tooltips = "comment",
 	vrmod_hand_size = "zoom",
 	vrmod_hand_dim = "eye",
+	vrmod_hand_chat = "comments",
+	vrmod_hand_chat_time = "time",
+	vrmod_hand_chat_size = "zoom",
+	vrmod_hand_chat_dim = "eye",
 	vrmod_floatinghands = "cut",
 	vrmod_useworldmodels = "gun",
 	vrmod_laserpointer = "bullet_red",
@@ -96,6 +105,7 @@ Toggle("vrmod_climbing", "Climbing", "Movement")
 Toggle("vrmod_doors", "Door mechanics", "Movement")
 Slider("vrmod_smoothturnrate", "Turning speed", "Movement", 30, 360, 10)
 Slider("vrmod_crouchthreshold", "Crouch below this height", "Movement", 10, 70, 1)
+Toggle("vrmod_grab_haptics", "Vibrate when grabbing", "Movement")
 
 Add("vrmod_height", { title = "Height adjustment", group = "Body", func = function() VRUtilOpenHeightMenu() end })
 Toggle("vrmod_heightmenu", "Height menu on start", "Body")
@@ -116,6 +126,17 @@ Toggle("vrmod_hand_notices", "Notices", "Above the right hand")
 Choice("vrmod_tooltips", "Tooltips", "Above the right hand", 0, { "off", "at object", "at hand" })
 Slider("vrmod_hand_size", "Size", "Above the right hand", 0.5, 2, 0.1)
 Slider("vrmod_hand_dim", "Visibility when not looking", "Above the right hand", 0, 1, 0.1)
+
+Choice("vrmod_hand_chat", "Chat", "Above the left hand", 0, { "off", "new messages", "new, older when looking" })
+Slider("vrmod_hand_chat_time", "Seconds", "Above the left hand", 3, 60, 1)
+Slider("vrmod_hand_chat_size", "Size", "Above the left hand", 0.5, 2, 0.1)
+Slider("vrmod_hand_chat_dim", "Visibility when not looking", "Above the left hand", 0, 1, 0.1)
+
+Toggle("vrmod_mirror_follow", "Moves with me", "Mirror")
+Toggle("vrmod_mirror_world", "Shows everything (slow)", "Mirror")
+Slider("vrmod_mirror_size", "Size", "Mirror", 15, 120, 1)
+
+Toggle("vrmod_hack_spawn_toolgun", "Spawn menu: place with tool gun", "Hacks")
 
 --applied immediately, so these also move the pointer: only single steps
 for _,axis in ipairs({"x", "y", "z", "pitch", "yaw", "roll"}) do

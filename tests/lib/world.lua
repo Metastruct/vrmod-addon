@@ -970,7 +970,7 @@ function W:clientLibs(r)
 		RenderView = function(view) world:renderView(r, view.origin, view.angles) end,
 	})
 	env.surface = stubTable(r, "surface", { GetTextSize = function(x) return #tostring(x) * 8, 16 end })
-	env.cam = stubTable(r, "cam")
+	env.cam, env.mesh = stubTable(r, "cam"), stubTable(r, "mesh")
 	env.GMOD_CHANNEL_STOPPED, env.GMOD_CHANNEL_PLAYING, env.GMOD_CHANNEL_PAUSED = 0, 1, 2
 	-- a sound channel that only remembers its state; the callback comes in the same call
 	local function play(source, _, callback)
