@@ -1322,6 +1322,11 @@ session.bindings_knuckles = [[
                   }
                },
                "mode" : "button",
+               "parameters" : {
+                  "force_input" : "force",
+                  "click_activate_threshold" : "0.08",
+                  "click_deactivate_threshold" : "0.04"
+               },
                "path" : "/user/hand/right/input/trackpad"
             },
             {
@@ -1374,8 +1379,8 @@ session.bindings_knuckles = [[
                "mode" : "button",
                "parameters" : {
                   "force_input" : "force",
-	       "click_activate_threshold": "0.45",
-	       "click_deactivate_threshold": "0.4"
+                  "click_activate_threshold" : "0.3",
+                  "click_deactivate_threshold" : "0.12"
                },
                "path" : "/user/hand/right/input/grip"
             },
@@ -1388,8 +1393,8 @@ session.bindings_knuckles = [[
                "mode" : "button",
                "parameters" : {
                   "force_input" : "force",
-	       "click_activate_threshold": "0.45",
-	       "click_deactivate_threshold": "0.4",
+                  "click_activate_threshold" : "0.3",
+                  "click_deactivate_threshold" : "0.12",
                   "haptic_amplitude" : "0"
                },
                "path" : "/user/hand/right/input/grip"
@@ -1439,8 +1444,8 @@ session.bindings_knuckles = [[
                "mode" : "button",
                "parameters" : {
                   "force_input" : "force",
-	       "click_activate_threshold": "0.45",
-	       "click_deactivate_threshold": "0.4"
+                  "click_activate_threshold" : "0.3",
+                  "click_deactivate_threshold" : "0.12"
                },
                "path" : "/user/hand/left/input/grip"
             },
@@ -1453,8 +1458,8 @@ session.bindings_knuckles = [[
                "mode" : "button",
                "parameters" : {
                   "force_input" : "force",
-	       "click_activate_threshold": "0.45",
-	       "click_deactivate_threshold": "0.4",
+                  "click_activate_threshold" : "0.3",
+                  "click_deactivate_threshold" : "0.12",
                   "haptic_amplitude" : "0"
                },
                "path" : "/user/hand/left/input/grip"

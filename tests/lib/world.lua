@@ -374,6 +374,10 @@ local function makeMetas(realm)
 	function P:IsListenServerHost() return false end
 	function P:Nick() return data(self).ed.name end
 	P.Name, P.GetName = P.Nick, P.Nick
+	function P:GetInfoNum(n, default)
+		for _, c in ipairs(w.clients) do if c.ed == data(self).ed and c.convars[n] then return tonumber(c.convars[n].value) or default end end
+		return default
+	end
 	function P:Alive() return data(self).ed.alive ~= false end
 	function P:InVehicle() return data(self).ed.inVehicle ~= nil end
 	function P:GetVehicle() local v = data(self).ed.inVehicle return v and realm:ent(v) or env.NULL end
@@ -895,6 +899,7 @@ function W:newRealm(name, ed)
 	env.team = { GetColor = function() return env.Color(255, 255, 100) end }
 	env.notification = { AddLegacy = noop, AddProgress = noop, Kill = noop }
 	env.killicon = { GetSize = function() return 32, 32 end, Render = noop }
+	env.list = { Get = function() return {} end, GetForEdit = function() return {} end }
 	env.language = { Add = noop, GetPhrase = function(x) return x end }
 
 	local consts = { "ACT_HL2MP_IDLE", "ACT_HL2MP_JUMP_PASSIVE", "ACT_HL2MP_RUN", "ACT_HL2MP_WALK", "ACT_INVALID", "PLAYERANIMEVENT_JUMP", "PLAYERANIMEVENT_ATTACK_PRIMARY",

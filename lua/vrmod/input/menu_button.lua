@@ -27,6 +27,13 @@ local downSince = nil --RealTime, timers stand still while a singleplayer game i
 local tried = false
 local holding = nil --"hook" or "quickmenu"
 
+--the one that was in the hand before, nil if it is gone
+function session.GetPreviousWeapon()
+	if IsValid(previousWeapon) and previousWeapon:GetOwner() == LocalPlayer() then
+		return previousWeapon
+	end
+end
+
 local function Hold()
 	tried = true
 	if hook.Run("VRMod_MenuHold") == true then
@@ -50,8 +57,9 @@ local function Tap()
 	end
 	if hook.Run("VRMod_MenuDoubleTap") == true then return end
 	if settings.vrmod_menu_doubletap then
-		if IsValid(previousWeapon) and previousWeapon:GetOwner() == LocalPlayer() then
-			input.SelectWeapon(previousWeapon)
+		local last = session.GetPreviousWeapon()
+		if last then
+			input.SelectWeapon(last)
 		end
 	elseif not tapOpened then
 		session.MenuToggle()

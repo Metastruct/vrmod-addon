@@ -6,6 +6,17 @@ scripted_ents.Register({Type = "anim", Base = "vrmod_pickup"}, "vrmod_pickup")
 
 if CLIENT then
 
+	--both are read by the server
+	CreateClientConVar("vrmod_pickup_reach", "6", true, true, "How far from the palm an object can be picked up, in units", 0, 20)
+	CreateClientConVar("vrmod_pickup_hint", "1", true, true, "Vibrate when a hand gets to something that can be picked up")
+	
+	net.Receive("vrmod_pickup_hint",function()
+		local bLeftHand, ent = net.ReadBool(), net.ReadEntity()
+		if IsValid(ent) and session.active then
+			vrmod.GrabFeedback(bLeftHand, "reach", ent)
+		end
+	end)
+
 	function vrmod.Pickup( bLeftHand, bDrop )
 		net.Start("vrmod_pickup")
 		net.WriteBool(bLeftHand)
@@ -25,6 +36,48 @@ if CLIENT then
 		net.SendToServer()
 	end
 	
+	--Holding something doesn't need force: it stays in the hand when the grip is only relaxed, until the fingers open.
+	local holdSetting = CreateClientConVar("vrmod_pickup_hold", "1", true, false, "Hold objects until the hand opens, not only while the grip is squeezed")
+	local closedCurl = 0.75
+	local waiting = {} --left or right: the grip was let go, but the hand is still closed
+	
+	local function isHandClosed(bLeftHand)
+		local skeleton = session.input[bLeftHand and "skeleton_lefthand" or "skeleton_righthand"]
+		local curls = skeleton and skeleton.fingerCurls
+		return curls ~= nil and curls[5] ~= nil and (curls[3]+curls[4]+curls[5])/3 > closedCurl
+	end
+	
+	--the button of the hand, see input/actions.lua
+	function session.PickupButton(bLeftHand, pressed)
+		local held = IsValid(session[bLeftHand and "heldEntityLeft" or "heldEntityRight"])
+		if pressed then
+			local again = waiting[bLeftHand] and held
+			waiting[bLeftHand] = nil
+			if not again then
+				vrmod.Pickup(bLeftHand, false)
+			end
+		elseif held and holdSetting:GetBool() and isHandClosed(bLeftHand) then
+			waiting[bLeftHand] = true
+		else
+			vrmod.Pickup(bLeftHand, true)
+		end
+	end
+	
+	hook.Add("VRMod_PreRender","vrmod_pickup_hold",function()
+		for bLeftHand in pairs(waiting) do
+			if not isHandClosed(bLeftHand) or not IsValid(session[bLeftHand and "heldEntityLeft" or "heldEntityRight"]) then
+				waiting[bLeftHand] = nil
+				vrmod.Pickup(bLeftHand, true)
+			end
+		end
+	end)
+	
+	hook.Add("VRMod_Exit","vrmod_pickup_hold",function(ply)
+		if ply == LocalPlayer() then
+			waiting = {}
+		end
+	end)
+	
 	net.Receive("vrmod_pickup",function(len)
 		local ply = net.ReadEntity()
 		local ent = net.ReadEntity()
@@ -33,6 +86,13 @@ if CLIENT then
 			--print("client received drop")
 			if IsValid(ent) and ent.RenderOverride == ent.VRPickupRenderOverride then
 				ent.RenderOverride = nil
+			end
+			if ply == LocalPlayer() then --the server can drop it too
+				for _,field in ipairs({"heldEntityLeft", "heldEntityRight"}) do
+					if session[field] == ent then
+						session[field] = nil
+					end
+				end
 			end
 			hook.Call("VRMod_Drop", nil, ply, ent)
 		else
@@ -62,6 +122,11 @@ if CLIENT then
 				ent:DrawModel()
 			end
 			ent.VRPickupRenderOverride = ent.RenderOverride
+			for _,field in ipairs({"heldEntityLeft", "heldEntityRight"}) do --another hand or player had it
+				if session[field] == ent then
+					session[field] = nil
+				end
+			end
 			if ply == LocalPlayer() then
 				session[bLeftHand and "heldEntityLeft" or "heldEntityRight"]  = ent
 				vrmod.GrabFeedback(bLeftHand, "grab", ent)
@@ -75,6 +140,7 @@ if CLIENT then
 elseif SERVER then
 
 	util.AddNetworkString("vrmod_pickup")
+	util.AddNetworkString("vrmod_pickup_hint")
 	
 	local pickupController = nil
 	local pickupList = {}
@@ -125,13 +191,75 @@ elseif SERVER then
 		end
 	end
 	
-	local function pickup(ply, bLeftHand, handPos, handAng)
-		local pickupPoint = LocalToWorld(Vector(3, bLeftHand and -1.5 or 1.5,0), Angle(), handPos, handAng)
+	--what the hand can pick up, the nearest first. Objects around the palm have the distance 0
+	local function findItems(ply, pickupPoint)
+		local found, maxDistance = {}, math.Clamp(ply:GetInfoNum("vrmod_pickup_reach", 6), 0, 20)
 		local entities = ents.FindInSphere(pickupPoint,100)
 		for k = 1,#entities do local v = entities[k]
 			if not IsValid(v) or not IsValid(v:GetPhysicsObject()) or not v:GetPhysicsObject():IsMoveable() or v:GetPhysicsObject():GetMass() > 35 or v:GetPhysicsObject():HasGameFlag(FVPHYSICS_MULTIOBJECT_ENTITY) or ( v.CPPICanPickup ~= nil and not v:CPPICanPickup(ply) ) then continue end
-			if not WorldToLocal(pickupPoint - v:GetPos(), Angle(), Vector(), v:GetAngles()):WithinAABox(v:OBBMins(), v:OBBMaxs()) then continue end
-			if hook.Call("VRMod_Pickup", nil, ply, v) == false then return end
+			local point, mins, maxs = WorldToLocal(pickupPoint, Angle(), v:GetPos(), v:GetAngles()), v:OBBMins(), v:OBBMaxs()
+			local nearest = Vector(math.Clamp(point.x, mins.x, maxs.x), math.Clamp(point.y, mins.y, maxs.y), math.Clamp(point.z, mins.z, maxs.z))
+			local distance = nearest:Distance(point)
+			if distance > maxDistance then continue end
+			if distance > 0 then
+				--not through walls
+				local tr = util.TraceLine({start = pickupPoint, endpos = LocalToWorld(nearest, Angle(), v:GetPos(), v:GetAngles()), mask = MASK_SOLID_BRUSHONLY})
+				if tr.Hit and not tr.StartSolid then continue end
+			end
+			found[#found+1] = {ent = v, distance = distance, center = ((mins + maxs) * 0.5):Distance(point)}
+		end
+		table.sort(found, function(a, b)
+			if a.distance ~= b.distance then return a.distance < b.distance end
+			return a.center < b.center
+		end)
+		return found
+	end
+	
+	local function getPickupPoint(bLeftHand, handPos, handAng)
+		return (LocalToWorld(Vector(3, bLeftHand and -1.5 or 1.5,0), Angle(), handPos, handAng))
+	end
+	
+	--Tells a player when a hand gets to something it can pick up. Only the server knows what that is.
+	local hintInterval, forgetTime, nextHint = 0.1, 0.4, 0
+	hook.Add("Tick","vrmod_pickup_hint",function()
+		if CurTime() < nextHint then return end
+		nextHint = CurTime() + hintInterval
+		for ply,entry in pairs(players) do
+			local frame = entry.latestFrame
+			if not frame or not IsValid(ply) or not ply:Alive() or ply:InVehicle() or ply:GetInfoNum("vrmod_pickup_hint", 1) == 0 then continue end
+			entry.pickupHints = entry.pickupHints or {}
+			for hand = 1,2 do
+				local left = hand == 1
+				local hint = entry.pickupHints[hand]
+				local held = entry.heldItems and entry.heldItems[hand]
+				local ent
+				if held then
+					ent = held.ent
+				else
+					local handPos, handAng = LocalToWorld(left and frame.lefthandPos or frame.righthandPos, left and frame.lefthandAng or frame.righthandAng, ply:GetPos(), Angle())
+					local item = findItems(ply, getPickupPoint(left, handPos, handAng))[1]
+					ent = item and item.ent
+				end
+				if ent then
+					if not held and (not hint or hint.ent ~= ent) then
+						net.Start("vrmod_pickup_hint")
+							net.WriteBool(left)
+							net.WriteEntity(ent)
+						net.Send(ply)
+					end
+					entry.pickupHints[hand] = {ent = ent, time = CurTime()}
+				elseif hint and CurTime()-hint.time > forgetTime then --a hand that shakes at the edge doesn't vibrate all the time
+					entry.pickupHints[hand] = nil
+				end
+			end
+		end
+	end)
+	
+	local function pickup(ply, bLeftHand, handPos, handAng)
+		local pickupPoint = getPickupPoint(bLeftHand, handPos, handAng)
+		local items = findItems(ply, pickupPoint)
+		for k = 1,#items do local v = items[k].ent
+			if hook.Call("VRMod_Pickup", nil, ply, v) == false then continue end
 			local entry = players[ply]
 			if not entry then return end
 			--
@@ -206,7 +334,7 @@ elseif SERVER then
 				net.WriteVector(localPos)
 				net.WriteAngle(localAng)
 			net.Broadcast()
-				
+			return --one hand holds one object
 		end
 	end
 	

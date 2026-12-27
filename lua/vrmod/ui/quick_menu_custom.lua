@@ -4,7 +4,7 @@ if SERVER then return end
 --
 --	hook VRMod_QuickMenuCustom(choices)		add your own: choices.my_id = item, with the fields of vrmod.AddQuickMenuItem
 --
---vrmod_quickmenu_custom is the id of the choice, vrmod_quickmenu_command the console command for "Own command"
+--vrmod_quickmenu_custom is the id of the choice (empty: the favourite weapons, see favourite_weapons.lua), vrmod_quickmenu_command the console command for "Own command"
 
 local session = vrmod.state.session
 
@@ -13,6 +13,11 @@ local command = CreateClientConVar("vrmod_quickmenu_command", "")
 
 local function Choices()
 	local choices = {
+		weapons = session.FavouriteWeaponsItem(),
+		weaponselect = { title = "All weapons", icon = "icon16/gun.png", order = 6,
+			visible = function() return not LocalPlayer():InVehicle() end,
+			func = function() VRUtilWeaponMenuOpen() end,
+		},
 		flashlight = { title = "Flashlight", icon = "icon16/lightbulb.png", order = 10,
 			state = function() return session.IsFlashlightOn() end,
 			func = function() LocalPlayer():ConCommand("impulse 100") end,
@@ -33,7 +38,8 @@ local function Choices()
 end
 
 vrmod.AddQuickMenuItem("vrmod_custom", function()
-	local item = table.Copy(Choices()[chosen:GetString()] or { title = "Choose...", icon = "icon16/star.png",
+	local choices = Choices()
+	local item = table.Copy(choices[chosen:GetString()] or choices.weapons or { title = "Choose...", icon = "icon16/star.png",
 		func = function() session.MenuOpen("quickmenu") end,
 	})
 	item.direction, item.order, item.spare = "back", 1000, true
@@ -46,7 +52,7 @@ hook.Add("VRMod_BuildMenu","vrmod_quick_menu_custom",function()
 	for id,choice in pairs(Choices()) do
 		vrmod.AddMenuItem("vrmod_custom_"..id, { title = choice.title, icon = choice.icon, order = choice.order,
 			page = "quickmenu", group = "Behind the hand when the menu button is held",
-			state = function() return chosen:GetString() == id end,
+			state = function() return chosen:GetString() == id or id == "weapons" and chosen:GetString() == "" end,
 			func = function() chosen:SetString(chosen:GetString() == id and "" or id) end,
 		})
 	end

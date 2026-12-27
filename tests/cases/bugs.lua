@@ -96,7 +96,7 @@ fixed("bug: pickup of a prop the viewer does not have", "vrmod_pickup.lua:42 set
 	H.press(a, "boolean_right_pickup", true) w:step(5)
 end)
 
-bug("bug: one hand picks up every overlapping prop", "vrmod_pickup.lua:117-192 does not stop after the first match; one drop then releases only one of them", function(t)
+fixed("bug: one hand picks up every overlapping prop", "vrmod_pickup.lua:117-192 does not stop after the first match; one drop then releases only one of them", function(t)
 	local w = t:world()
 	local a = H.players(w, "alice")
 	H.startVR(a) H.settle(w)

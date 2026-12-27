@@ -8,6 +8,9 @@ local convars = vrmod.GetConvars()
 local icons = {
 	vrmod_ui_haptics = "transmit",
 	vrmod_grab_haptics = "transmit",
+	vrmod_pickup_hint = "transmit",
+	vrmod_pickup_hold = "lock",
+	vrmod_pickup_reach = "arrow_out",
 	vrmod_hack_spawn_toolgun = "wand",
 	vrmod_mirror_follow = "anchor",
 	vrmod_mirror_world = "world",
@@ -105,7 +108,11 @@ Toggle("vrmod_climbing", "Climbing", "Movement")
 Toggle("vrmod_doors", "Door mechanics", "Movement")
 Slider("vrmod_smoothturnrate", "Turning speed", "Movement", 30, 360, 10)
 Slider("vrmod_crouchthreshold", "Crouch below this height", "Movement", 10, 70, 1)
-Toggle("vrmod_grab_haptics", "Vibrate when grabbing", "Movement")
+
+Slider("vrmod_pickup_reach", "Reach, in units", "Grabbing", 0, 20, 1)
+Toggle("vrmod_pickup_hold", "Hold until the hand opens", "Grabbing")
+Toggle("vrmod_pickup_hint", "Vibrate when in reach", "Grabbing")
+Toggle("vrmod_grab_haptics", "Vibrate when grabbing", "Grabbing")
 
 Add("vrmod_height", { title = "Height adjustment", group = "Body", func = function() VRUtilOpenHeightMenu() end })
 Toggle("vrmod_heightmenu", "Height menu on start", "Body")

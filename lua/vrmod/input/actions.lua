@@ -31,12 +31,12 @@ if CLIENT then
 		end
 		
 		if action == "boolean_left_pickup" then
-			vrmod.Pickup(true, not pressed)
+			session.PickupButton(true, pressed)
 			return
 		end
 		
 		if action == "boolean_right_pickup" then
-			vrmod.Pickup(false, not pressed)
+			session.PickupButton(false, pressed)
 			return
 		end
 		

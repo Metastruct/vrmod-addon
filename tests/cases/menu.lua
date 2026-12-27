@@ -419,7 +419,7 @@ test("quick menu: hooks change, hide and replace items, the custom place", new, 
 	local env, s, v, hook, items = a.env, session(a), a.env.vrmod, a.env.hook, nil
 	hook.Add("VRMod_BuildQuickMenu", "t", function(i) items = i end)
 	local function build() s.QuickMenuOpen() s.QuickMenuClose(false) return items end
-	eq(build().back.id, "vrmod_custom") items.back.func() eq(env.VRUtilIsMenuOpen("mainmenu"), true, "opens the page") s.MenuClose() w:step(2)
+	eq(build().back.id, "vrmod_custom") eq(items.back.title, "Weapons", "the default")
 	hook.Add("VRMod_QuickMenuCustom", "t", function(c) c.mine = { title = "Mine" } end) env.RunConsoleCommand("vrmod_quickmenu_custom", "mine") w:step(2) eq(build().back.title, "Mine")
 	env.RunConsoleCommand("vrmod_quickmenu_custom", "flashlight") w:step(2) eq(build().back.title, "Flashlight")
 	v.AddQuickMenuItem("none", function() end) v.AddQuickMenuItem("broken", { visible = function() error("x") end }) env.ErrorNoHalt = function() end eq(build().up.id, "vrmod_spawnmenu") v.RemoveQuickMenuItem("none") v.RemoveQuickMenuItem("broken")
@@ -430,6 +430,35 @@ test("quick menu: hooks change, hide and replace items, the custom place", new, 
 	local hand = s.tracking.pose_righthand local pos = hand.pos
 	local function choose() s.QuickMenuOpen() hand.pos = pos + env.LocalToWorld(env.Vector(0, 3, 0), env.Angle(), env.Vector(), hand.ang) hook.GetTable().VRMod_PreRender.vrmod_quick_menu() s.QuickMenuClose(true) hand.pos = pos end
 	choose() eq(ran, 1) hook.Add("VRMod_QuickMenuChosen", "t", function(id, _, d) chosen = id .. d return true end) choose() eq(ran, 1) eq(chosen, "vrmod_undoleft")
+end)
+
+test("quick menu: favourite weapons behind an item, the last weapon, choosing them", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s, hook = a.env, session(a), a.env.hook
+	local sp = w.sv:ent(a.ed) for _, c in ipairs { "gmod_tool", "weapon_physgun", "weapon_pistol", "weapon_physcannon", "weapon_smg1" } do sp:Give(c) end w:step(3)
+	local picked env.input.SelectWeapon = function(x) picked = x:GetClass() a.ed.active = H.W.D[x].ed end
+	local now = env.RealTime() env.RealTime = function() return now end
+	local hand = s.tracking.pose_righthand local pos = hand.pos
+	local function move(x, y, z) hand.pos = hand.pos + env.LocalToWorld(env.Vector(x, y, z), env.Angle(), env.Vector(), hand.ang) hook.GetTable().VRMod_PreRender.vrmod_quick_menu() end
+	local sub hook.Add("VRMod_BuildQuickSubMenu", "t", function(id, items) sub = id == "vrmod_custom" and items end)
+	local function open() sub = nil hand.pos = pos s.QuickMenuOpen() move(-4, 0, 0) now = now + 0.5 move(0, 0, 0) end
+	local function choose(x, y, z) picked = nil open() move(x, y, z) s.QuickMenuClose(true) return picked end
+	hook.GetTable().VRMod_PreRender.vrmod_menu_button()
+	eq(choose(0, 4, 0), "gmod_tool") hook.GetTable().VRMod_PreRender.vrmod_menu_button() eq(choose(0, -4, 0), "weapon_physgun") hook.GetTable().VRMod_PreRender.vrmod_menu_button()
+	open() eq(sub.forward.id, "last") s.QuickMenuClose(true) eq(env.VRUtilIsMenuOpen("weaponmenu"), false, "the middle cancels")
+	eq(choose(4, 0, 0), "gmod_tool", "the last one") hook.GetTable().VRMod_PreRender.vrmod_menu_button() eq(choose(4, 0, 0), "weapon_physgun", "and back")
+	eq(choose(0, 0, 4), "weapon_vrmod_empty") eq(choose(0, 0, -4), "weapon_pistol") eq(choose(-4, 0, 0), "weapon_physcannon")
+	hand.pos = pos s.QuickMenuOpen() move(-4, 0, 0) s.QuickMenuClose(true) eq(env.VRUtilIsMenuOpen("weaponmenu"), true, "let go at once: all weapons") s.WeaponMenuCancel()
+	env.RunConsoleCommand("vrmod_favourite_weapons", "weapon_smg1 - weapon_nothing") w:step(2) open() eq(sub.up.id, "weapon_smg1") eq(sub.right, nil) eq(sub.left, nil, "not owned") eq(sub.down, nil) s.QuickMenuClose(false)
+	env.RunConsoleCommand("vrmod_favourite_weapons", "weapon_nothing/weapon_smg1/weapon_pistol") w:step(2) open() eq(sub.up.id, "weapon_smg1", "the second choice") s.QuickMenuClose(false) env.RunConsoleCommand("vrmod_favourite_weapons", "weapon_smg1 - weapon_nothing") w:step(2)
+	s.GetPreviousWeapon = function() end env.RunConsoleCommand("vrmod_favourite_weapons", "last/weapon_smg1 last") w:step(2) open() eq(sub.up.id, "weapon_smg1", "no last weapon") eq(sub.right.id, "all") s.QuickMenuClose(false) env.RunConsoleCommand("vrmod_favourite_weapons", "weapon_smg1 - weapon_nothing") w:step(2)
+	env.vrmod.AddQuickMenuItem("nothing", { title = "x", direction = "forward", order = 1, items = function() end }) hand.pos = pos s.QuickMenuOpen() move(4, 0, 0) now = now + 0.5 move(0, 0, 0) move(0, 0, 0) eq(s.IsQuickMenuOpen(), true, "nothing behind it") s.QuickMenuClose(false) env.vrmod.RemoveQuickMenuItem("nothing")
+	hook.Add("VRMod_FavouriteWeapons", "t", function(l) l.down = "weapon_pistol" end) open() eq(sub.down.id, "weapon_pistol") s.QuickMenuClose(false) hook.Remove("VRMod_FavouriteWeapons", "t")
+	hook.Run("VRMod_BuildMenu") local m = s.menuPageItems m.vrmod_favourite_back.func() eq(m.vrmod_favourite_back.state(), true) m.vrmod_favourite_weapon_weapon_pistol.func()
+	eq(env.GetConVar("vrmod_favourite_weapons"):GetString(), "weapon_smg1 - weapon_nothing - - weapon_pistol") eq(m.vrmod_favourite_back.title(), "Back: Pistol") m.vrmod_favourite_choice_2.func() eq(m.vrmod_favourite_weapon_.state(), true) m.vrmod_favourite_weapon_gmod_tool.func() eq(m.vrmod_favourite_back.title(), "Back: Pistol / Tool gun")
+	m.vrmod_favourite_choice_1.func() m.vrmod_favourite_weapon_.func() eq(m.vrmod_favourite_back.title(), "Back: Tool gun", "the second moves up") m.vrmod_favourite_weapon_.func() eq(m.vrmod_favourite_back.title(), "Back: nothing")
+	hook.Remove("VRMod_BuildQuickSubMenu", "t") hook.Add("VRMod_BuildQuickSubMenu", "t", function() error("x") end) env.ErrorNoHalt = function() end open() eq(s.IsQuickMenuOpen(), true, "a broken hook doesn't close it") s.QuickMenuClose(false)
 end)
 
 test("teleport: others see the beam, hooks and noclip decide, limits stay", new, function(t)

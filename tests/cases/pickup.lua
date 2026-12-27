@@ -92,3 +92,45 @@ for _, how in ipairs { "exit", "disconnect", "death" } do
 		eq(#w.sv.env.ents.FindByClass("vrmod_pickup"), 0)
 	end)
 end
+
+local new = { baseline = "new: reach and the hint" }
+
+-- relative to the point in the palm; props are 16 units wide
+local function palm(a) return (a.env.LocalToWorld(V(3, 1.5, 0), A(), H.handPos(a, "right"), a.env.vrmod.GetRightHandAng())) end
+
+test("pickup: objects near the palm, the nearest first, within the reach of the player", new, function(t)
+	local w, a = setup(t)
+	local pos = palm(a)
+	local far, close = w:prop(pos + V(0, 0, -15)), w:prop(pos + V(0, 0, -11))
+	local function try() H.press(a, "boolean_right_pickup", true) w:step(5) local f, c = held(w, far), held(w, close) H.press(a, "boolean_right_pickup", false) w:step(5) far.pos, close.pos = pos + V(0, 0, -15), pos + V(0, 0, -11) w:step(70) return f, c end
+	local f, c = try() eq(c, true, "close") eq(f, false, "only one, the nearest")
+	a.env.RunConsoleCommand("vrmod_pickup_reach", "0") w:step(3) f, c = try() eq(c, false, "exact") eq(f, false)
+	a.env.RunConsoleCommand("vrmod_pickup_reach", "500") w:step(3) far.pos, close.pos = pos + V(0, 0, -40), pos + V(0, 0, -41) H.press(a, "boolean_right_pickup", true) w:step(5) eq(held(w, far), false, "the server limits it") H.press(a, "boolean_right_pickup", false)
+	a.env.RunConsoleCommand("vrmod_pickup_reach", "6") w:step(70) far.pos, close.pos = pos + V(0, 0, -200), pos + V(0, 0, -11)
+	w.sv.env.util.TraceLine = function() return { Hit = true, StartSolid = false, Fraction = 0.5 } end H.press(a, "boolean_right_pickup", true) w:step(5) eq(held(w, close), false, "not through walls")
+end)
+
+test("pickup: a hand that gets to something is told once", new, function(t)
+	local w, a = setup(t)
+	local hints = {}
+	a.env.hook.Add("VRMod_GrabFeedback", "t", function(left, kind, ent) if kind == "reach" then hints[#hints + 1] = { left, ent } end end)
+	w:step(40) eq(#hints, 0)
+	local pos = palm(a) local prop = w:prop(pos + V(0, 0, -11))
+	w:step(40) eq(#hints, 1) eq(hints[1][1], false, "right hand") eq(hints[1][2], a:ent(prop)) w:step(80) eq(#hints, 1, "not again")
+	H.press(a, "boolean_right_pickup", true) w:step(40) H.press(a, "boolean_right_pickup", false) prop.pos = pos + V(0, 0, -11) w:step(40) eq(#hints, 1, "not after letting go")
+	prop.pos = pos + V(0, 0, -100) w:step(100) prop.pos = pos + V(0, 0, -11) w:step(40) eq(#hints, 2, "back again")
+	a.env.RunConsoleCommand("vrmod_pickup_hint", "0") prop.pos = pos + V(0, 0, -100) w:step(100) prop.pos = pos + V(0, 0, -11) w:step(40) eq(#hints, 2, "turned off")
+end)
+
+test("pickup: a relaxed grip holds on until the fingers open", new, function(t)
+	local w, a = setup(t)
+	local prop = atHand(w, a, "right") local curls = a.vr.input.skeleton_righthand.fingerCurls
+	local function close(c) for i = 3, 5 do curls[i] = c end end
+	close(1) H.press(a, "boolean_right_pickup", true) w:step(5) ok(held(w, prop))
+	H.press(a, "boolean_right_pickup", false) w:step(5) ok(held(w, prop), "only relaxed")
+	H.press(a, "boolean_right_pickup", true) w:step(5) H.press(a, "boolean_right_pickup", false) w:step(5) ok(held(w, prop), "squeezed again")
+	close(0.3) w:step(5) eq(held(w, prop), false, "opened") eq(a.env.vrmod.state.session.heldEntityRight, nil)
+	w:step(70) prop.pos = H.handPos(a, "right") close(1) H.press(a, "boolean_right_pickup", true) w:step(5) ok(held(w, prop))
+	a.env.RunConsoleCommand("vrmod_pickup_hold", "0") w:step(2) H.press(a, "boolean_right_pickup", false) w:step(5) eq(held(w, prop), false, "turned off")
+	a.env.RunConsoleCommand("vrmod_pickup_hold", "1") w:step(70) prop.pos = V(0, 0, 900) H.press(a, "boolean_right_pickup", true) w:step(5) H.press(a, "boolean_right_pickup", false) prop.pos = H.handPos(a, "right") w:step(5) eq(held(w, prop), false, "nothing was held")
+end)

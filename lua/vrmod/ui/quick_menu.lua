@@ -16,14 +16,17 @@ if SERVER then return end
 		func		runs when it is chosen
 		visible		function, the item is only there when it returns true
 		state		function, the item is lit when it returns true
+		items		a menu behind this item: a table items[direction] = item, or a function that returns it. It opens around the
+					hand after staying on the item for a moment. Letting go before that runs func
 		notes		pitches (100 is normal) that are played when it is reached, instead of those of the direction
 	vrmod.RemoveQuickMenuItem(id)
 
 	hook VRMod_QuickMenuItem(id, item)	for every item when it opens. Return false to leave it out, or a table with the
 										fields to change, for example { title = "My undo", func = MyUndo }.
 										Items of vrmod: vrmod_spawnmenu, vrmod_contextmenu, vrmod_undo, vrmod_noclip,
-										vrmod_object, vrmod_custom, vrmod_gameui
+										vrmod_object, vrmod_custom, vrmod_gameui. Not for those of a menu behind an item
 	hook VRMod_BuildQuickMenu(items)	after that. items[direction] = item, change it as you like. item.id is its id
+	hook VRMod_BuildQuickSubMenu(id, items)	the same for the menu behind the item with that id
 	hook VRMod_QuickMenuChosen(id, item, direction)	return true to do something else than item.func
 	hook VRMod_QuickMenuSelect(direction, item)
 										another one is reached, nil in the middle. Return true to replace sound and vibration
@@ -42,7 +45,9 @@ if SERVER then return end
 local session = vrmod.state.session
 
 local length = 6 --of the axes
+local forward = 6 --it is drawn this far in front of the hand, so that the hand doesn't cover it
 local threshold = 2.2 --how far from the middle something is chosen, about 5 cm
+local enterTime = 0.35 --seconds on an item until the menu behind it opens
 local margin = 0.6 --another one has to be this much further, so that it doesn't flicker between two
 local directions = {
 	up = Vector(0,0,1), right = Vector(0,-1,0), down = Vector(0,0,-1), left = Vector(0,1,0), forward = Vector(1,0,0), back = Vector(-1,0,0),
@@ -61,6 +66,7 @@ session.quickMenuItems = registered
 
 local items = nil --direction = item, while it is open
 local selected = nil
+local selectedSince = 0
 local localPos --relative to the play space, so that it comes along when walking and turning
 local pos, ang, tip
 
@@ -164,7 +170,7 @@ local function PlayNotes(list)
 end
 
 local function Select(direction)
-	selected = direction
+	selected, selectedSince = direction, RealTime() --CurTime stands still while paused
 	local item = items[direction]
 	if hook.Run("VRMod_QuickMenuSelect", direction, item) == true then return end
 	if item then
@@ -173,6 +179,37 @@ local function Select(direction)
 		StopNotes()
 		Pulse(0.02, 60, 0.4) --back in the middle
 	end
+end
+
+local function SetMiddle()
+	local hand = session.tracking.pose_righthand
+	pos, ang, tip = hand.pos, hand.ang, hand.pos
+	localPos = WorldToLocal(pos, Angle(), session.origin, session.originAngle)
+end
+
+--opens the menu behind an item around the hand
+local function Enter(item)
+	local ok, list = pcall(function()
+		local list = item.items
+		if isfunction(list) then
+			list = list()
+		end
+		list = istable(list) and table.Copy(list) or {}
+		hook.Run("VRMod_BuildQuickSubMenu", item.id, list)
+		return list
+	end)
+	if not ok then
+		ErrorNoHalt("[VRMod] quick menu \""..tostring(item.id).."\": "..tostring(list).."\n")
+	end
+	if not ok or not next(list) then
+		item.items = nil --stays a normal item
+		return
+	end
+	items, selected = list, nil
+	StopNotes()
+	SetMiddle()
+	vrmod.MenuFeedback("click")
+	Pulse(0.06, 90, 0.8)
 end
 
 function session.IsQuickMenuOpen()
@@ -187,9 +224,7 @@ function session.QuickMenuOpen()
 		return false
 	end
 	selected = nil
-	local hand = session.tracking.pose_righthand
-	pos, ang, tip = hand.pos, hand.ang, hand.pos
-	localPos = WorldToLocal(pos, Angle(), session.origin, session.originAngle)
+	SetMiddle()
 	vrmod.MenuFeedback("click")
 	return true
 end
@@ -228,6 +263,8 @@ hook.Add("VRMod_PreRender","vrmod_quick_menu",function()
 	end
 	if best ~= selected then
 		Select(best)
+	elseif selected and items[selected].items and RealTime()-selectedSince >= enterTime then
+		Enter(items[selected])
 	else
 		UpdateNotes()
 	end
@@ -241,6 +278,9 @@ end
 
 local function DrawLabel(item, at, isSelected)
 	local title = isfunction(item.title) and item.title() or item.title or ""
+	if item.items then
+		title = title.." ..."
+	end
 	local view = (at - session.tracking.hmd.pos):Angle()
 	cam.Start3D2D(at, Angle(0, view.yaw-90, 90-math.NormalizeAngle(view.pitch)), isSelected and 0.034 or 0.028)
 		surface.SetFont("vrmod_menu_text")
@@ -258,6 +298,8 @@ end
 
 hook.Add("PostDrawTranslucentRenderables","vrmod_quick_menu",function(depth, sky)
 	if depth or sky or not items or not session.active or EyePos() ~= session.view.origin then return end
+	local shift = ang:Forward()*forward
+	local pos, tip = pos + shift, tip + shift
 	if hook.Run("VRMod_DrawQuickMenu", items, selected, pos, ang, tip, length) == true then return end
 	cam.IgnoreZ(true)
 	render.SetColorMaterialIgnoreZ()
