@@ -8,9 +8,18 @@
 	trees mean anything, and the share of a real frame is unknown.
 ]]
 local ffi = require("ffi")
-ffi.cdef [[ typedef struct { long s; long ns; } vrmod_ts; int clock_gettime(int, vrmod_ts *); ]]
-local ts = ffi.new("vrmod_ts")
-local function now() ffi.C.clock_gettime(1, ts) return tonumber(ts.s) * 1e6 + tonumber(ts.ns) / 1e3 end -- microseconds
+local now -- microseconds
+if jit.os == "Windows" then
+	ffi.cdef [[ int QueryPerformanceCounter(int64_t *); int QueryPerformanceFrequency(int64_t *); ]]
+	local t = ffi.new("int64_t[1]")
+	ffi.C.QueryPerformanceFrequency(t)
+	local perMicrosecond = tonumber(t[0]) / 1e6
+	function now() ffi.C.QueryPerformanceCounter(t) return tonumber(t[0]) / perMicrosecond end
+else
+	ffi.cdef [[ typedef struct { long s; long ns; } vrmod_ts; int clock_gettime(int, vrmod_ts *); ]]
+	local ts = ffi.new("vrmod_ts")
+	function now() ffi.C.clock_gettime(1, ts) return tonumber(ts.s) * 1e6 + tonumber(ts.ns) / 1e3 end
+end
 
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/lib/?.lua;" .. here .. "/?.lua;" .. package.path
@@ -20,7 +29,8 @@ if arg[1] ~= "--raw" then
 	local paths = { arg[1] or here .. "/..", arg[2] }
 	local rows, cols = {}, {}
 	for i, p in ipairs(paths) do -- separate processes, so one tree's JIT traces cannot affect the other
-		local f = io.popen(("luajit '%s' --raw '%s'"):format(arg[0], (p:gsub("/$", ""))))
+		local cmd = ('"%s" "%s" --raw "%s"'):format(arg[-1] or "luajit", arg[0], (p:gsub("/$", "")))
+		local f = io.popen(jit.os == "Windows" and '"' .. cmd .. '"' or cmd) -- cmd.exe removes the outer quotes
 		cols[i] = {}
 		for l in f:lines() do
 			local k, v = l:match("^(.-)\t(.*)$")

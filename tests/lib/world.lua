@@ -18,16 +18,31 @@ local function trunc(x) return x < 0 and math.ceil(x) or math.floor(x) end
 
 ---------------------------------------------------------------- addon source tree
 local trees = {}
+local function listFiles(path)
+	local list, p, root = {}, nil, nil
+	if jit.os == "Windows" then -- full paths with backslashes; the first line is the directory itself
+		p = io.popen('cd /d "' .. path:gsub("/", "\\") .. '" && cd && dir /s /b /a-d lua models materials 2>nul')
+		root = (p:read("*l") or ""):gsub("[\r\\]+$", "")
+	else
+		p = io.popen("cd '" .. path:gsub("'", "'\\''") .. "' && find lua models materials -type f 2>/dev/null")
+	end
+	for f in p:lines() do
+		if root then f = f:gsub("\r$", ""):sub(#root + 2):gsub("\\", "/") end
+		list[#list + 1] = f
+	end
+	p:close()
+	table.sort(list)
+	return list
+end
+
 local function loadTree(path)
 	if trees[path] then return trees[path] end
 	local t = { files = {}, dirs = {}, chunks = {}, all = {} }
-	local p = io.popen("cd '" .. path:gsub("'", "'\\''") .. "' && find lua models materials -type f 2>/dev/null | sort")
-	for f in p:lines() do
+	for _, f in ipairs(listFiles(path)) do
 		t.all[f] = true
 		local l = f:match("^lua/(.*)$")
 		if l and l:find("%.lua$") then t.files[#t.files + 1] = l end
 	end
-	p:close()
 	if #t.files == 0 then error("no lua files under " .. path .. "/lua") end
 	trees[path] = t
 	t.path = path
