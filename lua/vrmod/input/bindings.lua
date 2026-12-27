@@ -1974,9 +1974,10 @@ local function WriteBindingFiles()
 	file.Write("vrmod/vrmod_bindings_vive_tracker_waist.txt",session.bindings_vive_tracker_waist)
 end
 
+--raise the number below after every change of the bindings, otherwise they never reach the disk
 local cv_bindingVersion = CreateClientConVar("vrmod_bindingversion", "0", true, false)
-if cv_bindingVersion:GetInt() ~= 19 then --not just older, other versions of vrmod use the same convar and files
-	cv_bindingVersion:SetInt(19)
+if cv_bindingVersion:GetInt() ~= 20 then --not just older, other versions of vrmod use the same convar and files
+	cv_bindingVersion:SetInt(20)
 	WriteBindingFiles()
 end
 
