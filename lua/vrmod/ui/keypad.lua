@@ -252,7 +252,7 @@ hook.Add("VRMod_Exit", "vrmod_keypad", function(ply)
 	end
 end)
 
-vrmod.AddMenuItem("vrmod_keypad", { title = "Number pad", icon = "icon16/calculator.png", order = 55,
+vrmod.AddMenuItem("vrmod_keypad", { title = "Number pad", icon = "icon16/calculator.png", order = 75,
 	visible = function() return settings.vrmod_keypad end,
 	state = vrmod.IsKeypadOpen,
 	func = function()

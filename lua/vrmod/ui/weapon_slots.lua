@@ -33,6 +33,7 @@ local _, settings = vrmod.AddCallbackedConvar("vrmod_weapon_slots", nil, "1", ni
 
 local rowHeight, tallest, widest = 2.2, 15, 24 --units, more than tallest up or down is pushed together, and columns get narrower
 local narrowColumn, wideColumn = 4.2, 5.6
+local forward = 6 --it is drawn this far in front of the hand, like the quick menu, so that the hand doesn't cover it
 local gain = 1.5 --the point moves this much further than the hand
 local middle = 1.4 --units of the point, about 2.5 cm of the hand: nothing is chosen there
 local flat = 0.45 --seen from the side: cosine of the angle between the plane and the eyes
@@ -99,11 +100,12 @@ local function Build()
 	return list
 end
 
---the middle, and the angle of the plane: Forward() = right, Right() = down, both of the hand. It points straight at it
+--the middle, and the angle of the plane: Forward() = right, Right() = down, both of the hand. It is
+--straight in front of it, so moving towards it changes nothing
 local function Plane()
 	local pos = LocalToWorld(localMiddle, Angle(), session.origin, session.originAngle)
 	local hand = session.tracking.pose_righthand.ang
-	return pos, hand:Right():AngleEx(-hand:Forward())
+	return pos + hand:Forward()*forward, hand:Right():AngleEx(-hand:Forward())
 end
 
 local function Update()

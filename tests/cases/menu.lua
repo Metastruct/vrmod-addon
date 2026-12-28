@@ -127,6 +127,10 @@ test("menu: other addons add buttons and pages, a second one with the same id re
 	session(a).MenuClose() v.RemoveMenuItem("t") v.RemoveMenuPage("p") eq(session(a).menuPages.p, nil)
 	v.AddInGameMenuItem("Old style", 1, 1, function() end) session(a).MenuOpen() ok(session(a).menuPageItems["legacy_Old style"])
 	session(a).MenuClose() v.RemoveInGameMenuItem("Old style") session(a).MenuOpen() eq(session(a).menuPageItems["legacy_Old style"], nil)
+	-- the order of the home page, the map browser is behind what others add
+	session(a).MenuClose() v.AddInGameMenuItem("Old style", 1, 1, function() end) session(a).MenuOpen()
+	local last = -1 for _, id in ipairs { "legacy_Spawn Menu", "legacy_Chat", "legacy_Context Menu", "vrmod_mirror", "legacy_Toggle Noclip", "vrmod_undo", "legacy_Old style", "legacy_Map Browser" } do
+		local item = session(a).menuPageItems[id] ok(item, id) ok(item.order > last, id) last = item.order end
 end)
 
 test("menu: the mute button switches the microphone, leaving vr turns it off", new, function(t)
@@ -240,7 +244,7 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 	do local plane env.EyePos = function() return s.view.origin end env.hook.Add("VRMod_DrawWeaponSlots", "f", function(_, _, pos, ang) plane = { pos, ang } return true end)
 		local head = s.tracking.hmd.pos for _, by in ipairs { env.Vector(), env.Vector(-9, 7, 5), env.Vector(-6, -4, 4) } do
 			s.tracking.hmd.pos = head + by env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() 
-			H.near(plane[2]:Up():Dot(s.tracking.pose_righthand.ang:Forward()), -1, 1e-3, "the hand points at it") H.near(plane[1], start, 0.01, "around the hand") ok(plane[2]:Right().z < 0, "not upside down") end
+			H.near(plane[2]:Up():Dot(s.tracking.pose_righthand.ang:Forward()), -1, 1e-3, "the hand points at it") H.near(plane[1], start + s.tracking.pose_righthand.ang:Forward() * 6, 0.01, "straight in front of the hand") ok(plane[2]:Right().z < 0, "not upside down") end
 		s.tracking.hmd.pos = head
 		-- it turns with the hand, and "up" is up for the hand
 		local hand = s.tracking.pose_righthand local level = hand.ang local function draw() env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() return plane[2] end

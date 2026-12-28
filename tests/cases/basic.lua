@@ -87,6 +87,8 @@ test("empty hands: those of another addon are used, never a second pair, and the
 	eq(own(), false) eq(sp:GetActiveWeapon():GetClass(), "none") eq(a.env.vrmod.UsingEmptyHands(), true) eq(env.vrmod.UsingEmptyHands(sp), true) eq(s.viewModel, nil, "its model is not shown")
 	sp:SelectWeapon("weapon_pistol") H.settle(w) ok(s.viewModel ~= nil) eq(a.env.vrmod.UsingEmptyHands(), false)
 	eq(a.env.vrmod.GetEmptyHands():GetClass(), "none")
+	do local pistol = sp:GetWeapon("weapon_pistol") pistol.VRHandsOnly = true sp:SelectWeapon("none") H.settle(w) sp:SelectWeapon("weapon_pistol") H.settle(w)
+		eq(s.viewModel, nil, "only the hands") eq(a.env.vrmod.UsingEmptyHands(), false) pistol.VRHandsOnly = nil end
 	-- the fingers are free with them, a weapon holds them
 	local function bend(curl)
 		for i = 1, 5 do a.vr.input.skeleton_righthand.fingerCurls[i] = curl end H.settle(w)

@@ -368,7 +368,7 @@ function vrmod.ToggleMirror()
 end
 concommand.Add("vrmod_mirror", vrmod.ToggleMirror)
 
-vrmod.AddMenuItem("vrmod_mirror", { title = "Mirror", icon = "icon16/user_comment.png", order = 60, state = vrmod.IsMirrorOpen, func = vrmod.ToggleMirror })
+vrmod.AddMenuItem("vrmod_mirror", { title = "Mirror", icon = "icon16/user_comment.png", order = 50, state = vrmod.IsMirrorOpen, func = vrmod.ToggleMirror })
 
 hook.Add("VRMod_QuickMenuCustom","vrmod_mirror",function(choices)
 	choices.mirror = { title = "Mirror", icon = "icon16/user_comment.png", order = 45, state = vrmod.IsMirrorOpen, func = vrmod.ToggleMirror }

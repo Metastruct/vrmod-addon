@@ -11,6 +11,8 @@ local Lookup = state.Lookup
 --	SWEP.EmptyHands = true			marks a weapon as empty hands
 --	hook VRMod_IsEmptyHands(weapon)	return true or false to decide it yourself
 --	vrmod_shared_hands 0 (server)	always the own hands
+--A weapon that is used with bare hands but isn't empty hands, like fists:
+--	SWEP.VRHandsOnly = true			only the player's hands are shown, not its viewmodel
 local ownHands = "weapon_vrmod_empty"
 local sharedHands = CreateConVar("vrmod_shared_hands", "1", FCVAR_ARCHIVE + FCVAR_REPLICATED, "Use the empty hands of the gamemode or another addon instead of a second pair")
 

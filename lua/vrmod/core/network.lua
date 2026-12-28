@@ -671,7 +671,7 @@ elseif SERVER then
 	local function SendWeapon(ply, weapon)
 		net.Start("vrutil_net_switchweapon")
 		net.WriteString(IsValid(weapon) and weapon:GetClass() or "")
-		net.WriteString(IsValid(weapon) and not vrmod.IsEmptyHands(weapon) and weapon:GetWeaponViewModel() or "") --hands may have any model, it is not to be seen
+		net.WriteString(IsValid(weapon) and not vrmod.IsEmptyHands(weapon) and not weapon.VRHandsOnly and weapon:GetWeaponViewModel() or "") --hands may have any model, it is not to be seen
 		net.Send(ply)
 	end
 	

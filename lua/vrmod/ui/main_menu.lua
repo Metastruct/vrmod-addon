@@ -396,7 +396,7 @@ end
 vrmod.AddMenuPage("home", { title = "Home", icon = "icon16/house.png", order = 0 })
 vrmod.AddMenuPage("settings", { title = "Settings", icon = "icon16/cog.png", order = 900 })
 
-vrmod.AddMenuItem("vrmod_undo", { title = "Undo", icon = "icon16/arrow_undo.png", order = 50, keepOpen = true, func = function()
+vrmod.AddMenuItem("vrmod_undo", { title = "Undo", icon = "icon16/arrow_undo.png", order = 70, keepOpen = true, func = function()
 	LocalPlayer():ConCommand("gmod_undo")
 end })
 
@@ -407,6 +407,13 @@ local legacyIcons = {
 	["Settings"] = "icon16/cog.png", ["Map Browser"] = "icon16/map.png", ["Toggle Noclip"] = "icon16/arrow_out.png",
 	["Calibrate Full-body Tracking"] = "icon16/user.png", ["Body tracker missing"] = "icon16/user_gray.png", ["Cancel calibration"] = "icon16/cancel.png",
 	["Turn off full body"] = "icon16/user_delete.png", ["Turn on full body"] = "icon16/user_add.png", ["Reset Vehicle View"] = "icon16/car.png",
+}
+--where vrmod's own ones are on the page. Those of others come after them, by slot, and the map browser is the last one
+local legacyOrder = {
+	["Spawn Menu"] = 10, ["Calibrate Full-body Tracking"] = 20, ["Body tracker missing"] = 20, ["Cancel calibration"] = 20,
+	["Turn off full body"] = 21, ["Turn on full body"] = 21, ["Chat"] = 30, ["Context Menu"] = 40, --mirror 50
+	["Toggle Noclip"] = 60, ["Reset Vehicle View"] = 65, --undo 70, number pad 75
+	["Flexbinder"] = 80, ["Map Browser"] = 1000,
 }
 local added = {}
 hook.Add("VRMod_BuildMenu","vrmod_legacy",function()
@@ -423,7 +430,7 @@ hook.Add("VRMod_BuildMenu","vrmod_legacy",function()
 			icon = legacyIcons[v.name] or "icon16/plugin.png",
 			page = settings and "settings" or "home",
 			group = settings and "More" or nil,
-			order = settings and 900 or (v.slot or 0) + (v.slotPos or 0)*0.01,
+			order = settings and 900 or legacyOrder[v.name] or 100 + (v.slot or 0) + (v.slotPos or 0)*0.01,
 			visible = v.name == "Reset Vehicle View" and function() return LocalPlayer():InVehicle() end or nil,
 			func = v.func,
 		})
