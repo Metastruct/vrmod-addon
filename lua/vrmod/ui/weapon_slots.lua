@@ -6,7 +6,8 @@ if SERVER then return end
 	The hand starts in the middle. Move it towards a weapon, the nearest one is chosen. Letting go of the button takes it,
 	letting go in the middle takes nothing.
 	The first weapon of a slot is one step up, the second one step down, the third two steps up and so on, so that the
-	first ones are always near. It turns with the hand like the quick menu, but always faces the eyes, so that the text can be read.
+	first ones are always near. It turns with the hand like the quick menu: the hand always points straight at it.
+	From behind the text is turned around, and what is chosen turns to the eyes when all is seen from the side.
 
 	vrmod_weapon_slots 0 brings the old window back. To replace the whole menu use VRMod_WeaponMenuOpen, see weapon_select.lua
 
@@ -21,7 +22,8 @@ if SERVER then return end
 						the columns. weapon_status.lua uses it for health and ammo, above top
 	hook VRMod_DrawWeaponSlots(columns, selected, pos, ang, tip)
 						return true to draw it yourself. selected: item or nil. pos and ang: the middle, for cam.Start3D2D.
-						item.x and item.y: where it is from there, in units to the right and up. tip: the hand there
+						item.x and item.y: where it is from there, in units to the right and up. tip: the hand there.
+						Its front is ang:Up(), the eyes can also be behind it
 
 --]]
 
@@ -33,6 +35,7 @@ local rowHeight, tallest, widest = 2.2, 15, 24 --units, more than tallest up or 
 local narrowColumn, wideColumn = 4.2, 5.6
 local gain = 1.5 --the point moves this much further than the hand
 local middle = 1.4 --units of the point, about 2.5 cm of the hand: nothing is chosen there
+local flat = 0.45 --seen from the side: cosine of the angle between the plane and the eyes
 local margin = 0.35 --units, another one has to be this much nearer, so that it doesn't flicker
 local scale = 0.03
 
@@ -43,7 +46,6 @@ local colLine = Color(200,205,215,110)
 local columns, columnWidth, height
 local selected
 local localMiddle --where the hand was, relative to the play space, so that it comes along when walking and turning
-local lastRight
 local tipX, tipY = 0, 0
 
 local function Ammo(weapon)
@@ -97,33 +99,17 @@ local function Build()
 	return list
 end
 
---the middle, and the angle of a plane there that faces the eyes: Forward() = right, Right() = down. It is rolled like the hand
+--the middle, and the angle of the plane: Forward() = right, Right() = down, both of the hand. It points straight at it
 local function Plane()
 	local pos = LocalToWorld(localMiddle, Angle(), session.origin, session.originAngle)
-	local normal = (session.tracking.hmd.pos - pos):GetNormalized()
 	local hand = session.tracking.pose_righthand.ang
-	local right = hand:Right()
-	if hand:Forward():Dot(normal) > 0.3 and right:Cross(normal):Dot(hand:Up()) > 0 then --it points at the eyes, all would be upside down
-		right = -right
-	end
-	right = right - normal*right:Dot(normal)
-	if right:Length() > 0.3 then --the hand points sideways otherwise, there it would spin
-		lastRight = right
-	else
-		right = lastRight - normal*lastRight:Dot(normal)
-	end
-	return pos, right:GetNormalized():AngleEx(normal)
+	return pos, hand:Right():AngleEx(-hand:Forward())
 end
 
 local function Update()
 	local pos, ang = Plane()
-	local hand = session.tracking.pose_righthand
-	local offset = hand.pos - pos
+	local offset = session.tracking.pose_righthand.pos - pos
 	tipX, tipY = offset:Dot(ang:Forward())*gain, -offset:Dot(ang:Right())*gain
-	local up = offset:Dot(hand.ang:Up())*gain
-	if math.abs(up) > math.abs(tipY) then --seen from above up is away from the eyes, but what is up for the hand is up as well
-		tipY = up
-	end
 	--the nearest one, but nothing around the middle
 	local item, itemDistance
 	if math.sqrt(tipX*tipX + tipY*tipY) > middle - (selected and margin or 0) then
@@ -156,7 +142,6 @@ function session.WeaponSlotsOpen()
 	if #list == 0 then return false end
 	columns = list
 	localMiddle = WorldToLocal(hand.pos, Angle(), session.origin, session.originAngle)
-	lastRight = Angle(0,hmd.ang.yaw,0):Right()
 	selected = nil
 	Update()
 	vrmod.MenuFeedback("click")
@@ -200,9 +185,14 @@ local function Fit(text, width)
 	return fitted[id]
 end
 
-local function DrawItem(item, big)
+local mirror = 1 ---1 when it is seen from behind
+
+local function DrawItem(item, big, centered)
 	local w, h = (columnWidth-0.2)/scale, (height-0.15)/scale
-	local x, y = item.x/scale, -item.y/scale
+	local x, y = item.x*mirror/scale, -item.y/scale
+	if centered then
+		x, y = 0, 0
+	end
 	local ammo = ""
 	local font = (big or h >= 40) and "vrmod_menu_text" or "vrmod_menu_small"
 	surface.SetFont(font)
@@ -232,14 +222,19 @@ hook.Add("PreDrawEffects","vrmod_weapon_slots",function()
 	local pos, ang = Plane()
 	local tip = pos + ang:Forward()*tipX - ang:Right()*tipY
 	if hook.Run("VRMod_DrawWeaponSlots", columns, selected, pos, ang, tip) == true then return end
+	local eyes = (session.tracking.hmd.pos - pos):GetNormalized()
+	local facing = ang:Up():Dot(eyes)
+	mirror = facing < 0 and -1 or 1
+	local drawAng = mirror < 0 and (-ang:Forward()):AngleEx(-ang:Up()) or ang
+	local toEyes = selected and math.abs(facing) < flat
 	cam.IgnoreZ(true)
-	cam.Start3D2D(pos, ang, scale)
-		local first, last = columns[1].x/scale, columns[#columns].x/scale
+	cam.Start3D2D(pos, drawAng, scale)
+		local first, last = columns[1].x/scale, columns[#columns].x/scale --the same on both sides
 		local top, bottom = 0, 0
 		surface.SetDrawColor(colLine)
 		surface.DrawRect(first-60, -1, last-first+120, 2)
 		for k,v in ipairs(columns) do
-			draw.SimpleText(v.title, "vrmod_menu_text", v.x/scale, 0, selected and selected.x == v.x and colText or colDim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			draw.SimpleText(v.title, "vrmod_menu_text", v.x*mirror/scale, 0, selected and selected.x == v.x and colText or colDim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			for _,item in ipairs(v.items) do
 				top, bottom = math.min(top, -item.y/scale), math.max(bottom, -item.y/scale)
 				if item ~= selected then
@@ -249,11 +244,18 @@ hook.Add("PreDrawEffects","vrmod_weapon_slots",function()
 		end
 		top, bottom = top - height/scale/2 - 10, bottom + height/scale/2
 		local side = columnWidth/scale/2
-		if selected then --in front of the others
+		if selected and not toEyes then --in front of the others
 			DrawItem(selected, true)
 		end
 		ProtectedCall(function() hook.Run("VRMod_PostDrawWeaponSlots", columns, selected, first-side, top, last+side, bottom) end)
-		draw.RoundedBox(6, tipX/scale-6, -tipY/scale-6, 12, 12, colText)
+		draw.RoundedBox(6, tipX*mirror/scale-6, -tipY/scale-6, 12, 12, colText)
 	cam.End3D2D()
+	if toEyes then
+		local at = pos + ang:Forward()*selected.x - ang:Right()*selected.y
+		local view = (at - session.tracking.hmd.pos):Angle()
+		cam.Start3D2D(at, Angle(0, view.yaw-90, 90-math.NormalizeAngle(view.pitch)), scale)
+			DrawItem(selected, true, true)
+		cam.End3D2D()
+	end
 	cam.IgnoreZ(false)
 end)

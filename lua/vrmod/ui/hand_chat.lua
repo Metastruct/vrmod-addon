@@ -10,7 +10,8 @@ if SERVER then return end
 	hook VRMod_HandChatMessage(message)	return false to leave this message out. Asked once for every message
 	hook VRMod_HandChatLayout(view)		before every frame that shows it: change anything in view, or return false to
 										hide it for this frame
-	hook VRMod_DrawHandChat(view)		return true to draw everything yourself
+	hook VRMod_DrawHandChat(view)		return true to draw everything yourself. Set view.height to how tall that is, in pixels,
+										so that looking at the upper part also counts as looking
 	hook VRMod_DrawHandChatMessage(view, message, x, y, w, h, alpha)
 										return true to draw this message yourself, inside of cam.Start3D2D
 	hook VRMod_HandChatDrawn(view, x, y, w, h)
@@ -285,7 +286,11 @@ hook.Add("VRMod_PreRender","vrmod_hand_chat",Update)
 
 hook.Add("PostDrawTranslucentRenderables","vrmod_hand_chat",function(depth, sky)
 	if depth or sky or not shown or not session.active or EyePos() ~= session.view.origin then return end
-	if Ask(AskDraw) == true then return end
+	view.height = nil
+	if Ask(AskDraw) == true then
+		height = (tonumber(view.height) or 0)*view.scale
+		return
+	end
 	cam.IgnoreZ(true)
 	cam.Start3D2D(view.pos, view.ang, view.scale)
 		ProtectedCall(DrawAll) --an error of an addon must not leave the 3d2d mode on

@@ -236,18 +236,25 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 		local item = s.WeaponSlotsSelected() return item and item.title
 	end
 	press() ok(s.IsWeaponSlotsOpen(), "open") eq(move(0, 0), nil, "nothing at the start")
-	-- it faces the eyes, also when the head moves afterwards
+	-- the hand points straight at it, also when the head moves afterwards
 	do local plane env.EyePos = function() return s.view.origin end env.hook.Add("VRMod_DrawWeaponSlots", "f", function(_, _, pos, ang) plane = { pos, ang } return true end)
 		local head = s.tracking.hmd.pos for _, by in ipairs { env.Vector(), env.Vector(-9, 7, 5), env.Vector(-6, -4, 4) } do
-			s.tracking.hmd.pos = head + by env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() local to = (s.tracking.hmd.pos - plane[1]):GetNormalized()
-			H.near(plane[2]:Up():Dot(to), 1, 1e-3, "faces the eyes") H.near(plane[1], start, 0.01, "around the hand") ok(plane[2]:Right().z < 0, "not upside down") end
+			s.tracking.hmd.pos = head + by env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() 
+			H.near(plane[2]:Up():Dot(s.tracking.pose_righthand.ang:Forward()), -1, 1e-3, "the hand points at it") H.near(plane[1], start, 0.01, "around the hand") ok(plane[2]:Right().z < 0, "not upside down") end
 		s.tracking.hmd.pos = head
 		-- it turns with the hand, and "up" is up for the hand
 		local hand = s.tracking.pose_righthand local level = hand.ang local function draw() env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() return plane[2] end
 		H.near(draw():Forward():Dot(hand.ang:Right()), 1, 0.02, "right is right") local rolled = env.Angle(0, level.yaw, 60) hand.ang = rolled local flat = draw():Forward() ok(flat:Dot(rolled:Right()) > 0.5, "rolled") ok(flat.z < -0.15, "to the same side as the hand")
 		hand.pos = start + rolled:Up() * 1.4 env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots() eq(s.WeaponSlotsSelected().title, "c1", "up for the hand")
-		hand.ang = env.Angle(0, level.yaw + 180, 0) ok(draw():Right().z < -0.5, "pointing at the eyes")
-		hand.ang = env.Angle(0, level.yaw + 90, 0) local f = draw():Forward() ok(f.x == f.x and f:Length() > 0.99, "pointing sideways") hand.ang = level
+		-- at every angle: fixed to the hand, never seen from behind, and the chosen one can always be read
+		for _, ang in ipairs { { 0, 100, 16 }, { 50, 20, -30 }, { -20, 89, 27 }, { 0, 180, 0 }, { 10, 270, 80 }, { -60, 135, 170 } } do
+			hand.ang = env.Angle(ang[1], level.yaw + ang[2], ang[3]) hand.pos = start + hand.ang:Up() * 1.4 env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots() eq(s.WeaponSlotsSelected().title, "c1", "same gesture")
+			local at = draw() H.near(at:Forward():Dot(hand.ang:Right()), 1, 1e-3) H.near(at:Right():Dot(hand.ang:Up()), -1, 1e-3) H.near(at:Up():Dot(hand.ang:Forward()), -1, 1e-3)
+			local planes, start3d = {}, env.cam.Start3D2D env.cam.Start3D2D = function(p, a, ...) planes[#planes + 1] = { p, a } return start3d(p, a, ...) end
+			env.hook.Remove("VRMod_DrawWeaponSlots", "f") env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() env.cam.Start3D2D = start3d
+			env.hook.Add("VRMod_DrawWeaponSlots", "f", function(_, _, pos, a) plane = { pos, a } return true end)
+			local best = 0 for _, v in ipairs(planes) do local f = v[2]:Up():Dot((s.tracking.hmd.pos - v[1]):GetNormalized()) ok(f >= -1e-3, "from behind") best = math.max(best, f) end ok(best > 0.4, "can't be read") end
+		hand.ang, hand.pos = level, start
 		env.hook.Remove("VRMod_DrawWeaponSlots", "f") end
 	-- three columns, the empty slots are left out: a, c, e. The middle one is c
 	eq(move(0, 1.4), "c1") eq(move(0, -1.4), "c2") eq(move(0, 2.7), "c3") eq(move(0, 9), "c3", "further than the last one") eq(move(0, -9), "c2")
@@ -751,7 +758,6 @@ test("left hand: chat follows the hand, shows older messages when looked at, set
 	env.EyePos = function() return s.view.origin end
 	local function frame(n) w:step(n or 30) got = nil env.hook.Run("PostDrawTranslucentRenderables", false, false) return got and #got.messages or 0 end
 	env.hook.Add("VRMod_DrawHandChat", "t", function(view) got = view return true end)
-	local ahead = H.devicePos and a.vr.poses.hmd
 	local function look(on) s.GetHandPanel = function(hand) return hand.pos + env.Vector(0, 0, 5), env.Angle(), on end end look(false)
 	for i = #env.vrmod.GetChatLog(), 1, -1 do env.vrmod.GetChatLog()[i] = nil end eq(frame(), 0, "nothing without messages")
 	env.chat.AddText(env.LocalPlayer(), env.Color(255, 255, 255), ": hello") eq(frame(), 1) ok(got.messages[1].player == env.LocalPlayer()) ok(got.messages[1].color) ok(got.pos:Distance(s.tracking.pose_lefthand.pos) < 10) ok(got.alpha > 0.9, "new is bright")
@@ -762,6 +768,8 @@ test("left hand: chat follows the hand, shows older messages when looked at, set
 	env.hook.Add("VRMod_ChatMessage", "t", function() return true end) env.chat.AddText("secret") frame() eq(got.messages[1][1], "x", "kept out") env.hook.Remove("VRMod_ChatMessage", "t")
 	env.hook.Add("VRMod_HandChatLayout", "t", function(view) view.alpha = view.alpha * 0.5 end) env.chat.AddText("y") frame(60) ok(got.alpha > 0.45, "a relative change doesn't add up") env.hook.Remove("VRMod_HandChatLayout", "t")
 	env.hook.Add("VRMod_HandChatMessage", "t", function(m) return m[1] ~= "no" end) env.chat.AddText("yes") for i = 1, 9 do env.chat.AddText("no") end frame() eq(got.messages[1][1], "yes", "left out ones don't count") env.hook.Remove("VRMod_HandChatMessage", "t")
+	local tall env.hook.Add("VRMod_DrawHandChat", "t", function(view) got = view view.height = 100 return true end) local panel = s.GetHandPanel s.GetHandPanel = function(hand, height, ...) tall = height return panel(hand, height, ...) end
+	frame() ok(math.abs(tall - 100 * got.scale) < 0.001, "height of a replacement") env.hook.Add("VRMod_DrawHandChat", "t", function(view) got = view return true end) frame() eq(tall, 0, "not the old height") s.GetHandPanel = panel
 	env.hook.Remove("VRMod_DrawHandChat", "t") local own, after = 0, 0 env.hook.Add("VRMod_DrawHandChatMessage", "t", function(view, m, x, y, wide, h, al) own = own + 1 ok(h > 0) return own % 2 == 0 end) env.hook.Add("VRMod_HandChatDrawn", "t", function() after = after + 1 end)
 	env.chat.AddText(env.Color(255, 0, 0), ("word "):rep(80), ("x"):rep(200), "\n\n", "") frame(60) ok(own >= 8) after = 0 env.hook.Run("PostDrawTranslucentRenderables", false, false) eq(after, 1)
 	local v = env.vrmod v.OpenChat() w:step(2) after = 0 frame() eq(after, 0, "not together with the chat window") v.CloseChat() frame() ok(after > 0) H.stopVR(a) after = 0 env.hook.Run("PostDrawTranslucentRenderables", false, false) eq(after, 0)
