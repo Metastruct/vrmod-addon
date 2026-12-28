@@ -5,8 +5,9 @@ if SERVER then return end
 	A speech bubble for yourself while the microphone is on: small beside the microphone icon in vr, and above your own
 	head in mirrors and cameras. The game already shows one above the others. Off by default (vrmod_voicebubble).
 
-	The game only knows how loud you are with "voice_loopback 1", which addons can't set: use the launch option
-	+voice_loopback 1 or the console. It would also play your own voice to you, that is turned down here.
+	The game only knows how loud you are with "voice_loopback 1". Addons can't set that, so the module does it while the
+	microphone is on, and sets it back after that. With older modules use the launch option +voice_loopback 1 or the
+	console. It would also play your own voice to you, that is turned down here.
 	Without it the one beside the icon is not shown, it would be there all the time. The one above the head stands still.
 
 	hook VRMod_DrawVoiceBubble(ply, level, pos, ang, inView)
@@ -33,12 +34,28 @@ local function Silence(on)
 	LocalPlayer():SetVoiceVolumeScale(on and 0 or 1)
 end
 
+local oldLoopback = nil --what it was before the module changed it
+local loopbackTried = false
+local function SetLoopback(on)
+	if loopbackTried == on then return end
+	loopbackTried = on
+	if on then
+		if not HasLoopback() and VRMOD_SetVoiceLoopback then
+			oldLoopback = VRMOD_SetVoiceLoopback(true)
+		end
+	elseif oldLoopback ~= nil then
+		VRMOD_SetVoiceLoopback(oldLoopback)
+		oldLoopback = nil
+	end
+end
+
 local function IsShown()
 	return settings.vrmod_voicebubble and session.active and vrmod.IsMicrophoneOn()
 end
 
 hook.Add("VRMod_PreRender","vrmod_voice_bubble",function()
 	local shown = IsShown()
+	SetLoopback(shown)
 	Silence(shown and HasLoopback())
 	if not shown then
 		level = 0
@@ -50,6 +67,7 @@ end)
 
 hook.Add("VRMod_Exit","vrmod_voice_bubble",function(ply)
 	if ply == LocalPlayer() then
+		SetLoopback(false)
 		Silence(false)
 	end
 end)

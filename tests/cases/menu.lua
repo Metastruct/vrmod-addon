@@ -502,6 +502,10 @@ test("voice bubble: off by default, level only with loopback, own voice is silen
 	eq(frame(), nil) env.RunConsoleCommand("vrmod_voicebubble", "1") w:step(2)
 	eq(frame(), nil, "level not known, not in view all the time") eq(scale, 1) eq(frame(true)[1], nil) eq(frame(true)[2], false)
 	loop = true ok(frame()[1] > 0.3) eq(frame()[2], true) eq(scale, 0) volume = 0 frame() frame() frame() eq(frame(), nil, "silent, no bubble") env.vrmod.SetMicrophone(false) frame() eq(scale, 1)
+	-- the module sets the loopback while the microphone is on
+	local calls = {} loop = false env.VRMOD_SetVoiceLoopback = function(on) local old = loop loop = on calls[#calls + 1] = tostring(on) return old end
+	env.vrmod.SetMicrophone(true) volume = 0.3 ok(frame()[1] > 0.3) env.vrmod.SetMicrophone(false) frame() eq(loop, false) eq(table.concat(calls, " "), "true false", "once each")
+	env.vrmod.SetMicrophone(true) frame() eq(loop, true) H.stopVR(a) eq(loop, false, "leaving vr sets it back") H.startVR(a) H.settle(w) calls = {} loop = true env.vrmod.SetMicrophone(true) frame() env.vrmod.SetMicrophone(false) frame() eq(#calls, 0, "the player's own choice stays")
 end)
 
 local function field(env, text) -- a text field like in the game: the first # is removed, the caret counts characters
