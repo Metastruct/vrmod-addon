@@ -9,6 +9,7 @@ if SERVER then return end
 	first ones are always near. It turns with the hand like the quick menu: the hand always points straight at it.
 	From behind the text is turned around, and what is chosen turns to the eyes when all is seen from the side.
 
+	vrmod_weapon_slots_lock 1: it doesn't turn with the hand, it stays the way it opened.
 	vrmod_weapon_slots 0 brings the old window back. To replace the whole menu use VRMod_WeaponMenuOpen, see weapon_select.lua
 
 	hook VRMod_BuildWeaponSlots(columns)	columns[k] = { title, items }, from left to right, change them as you like. Items:
@@ -35,6 +36,7 @@ if SERVER then return end
 local session = vrmod.state.session
 
 local _, settings = vrmod.AddCallbackedConvar("vrmod_weapon_slots", nil, "1", nil, nil, nil, nil, tobool)
+vrmod.AddCallbackedConvar("vrmod_weapon_slots_lock", nil, "0", nil, nil, nil, nil, tobool)
 vrmod.AddCallbackedConvar("vrmod_weapon_colors", nil, "1", nil, nil, nil, nil, tobool)
 
 local rowHeight, tallest, widest = 2.2, 15, 24 --units, more than tallest up or down is pushed together, and columns get narrower
@@ -59,6 +61,7 @@ local colors = { --what everybody has all the time, so that it is found quickly
 local columns, columnWidth, height
 local selected
 local localMiddle --where the hand was, relative to the play space, so that it comes along when walking and turning
+local lockedPos, lockedAng --the plane, also relative to the play space. Only with vrmod_weapon_slots_lock
 local tipX, tipY = 0, 0
 
 local function Ammo(weapon)
@@ -127,6 +130,7 @@ end
 --the middle, and the angle of the plane: Forward() = right, Right() = down, both of the hand. It is
 --straight in front of it, so moving towards it changes nothing
 local function Plane()
+	if lockedPos then return LocalToWorld(lockedPos, lockedAng, session.origin, session.originAngle) end
 	local pos = LocalToWorld(localMiddle, Angle(), session.origin, session.originAngle)
 	local hand = session.tracking.pose_righthand.ang
 	return pos + hand:Forward()*forward, hand:Right():AngleEx(-hand:Forward())
@@ -168,7 +172,11 @@ function session.WeaponSlotsOpen()
 	if #list == 0 then return false end
 	columns = list
 	localMiddle = WorldToLocal(hand.pos, Angle(), session.origin, session.originAngle)
-	selected = nil
+	selected, lockedPos = nil, nil
+	if settings.vrmod_weapon_slots_lock then
+		local pos, ang = Plane()
+		lockedPos, lockedAng = WorldToLocal(pos, ang, session.origin, session.originAngle)
+	end
 	Update()
 	vrmod.MenuFeedback("click")
 	return true

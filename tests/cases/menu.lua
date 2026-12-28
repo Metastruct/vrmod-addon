@@ -287,6 +287,13 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 	local own = 0 drawn = {} env.hook.Add("VRMod_DrawWeaponStatus", "t", function(status) own = #status return true end) env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() eq(own, 6) ok(not drawn.Health, "replaced") env.hook.Remove("VRMod_DrawWeaponStatus", "t")
 	env.RunConsoleCommand("vrmod_weapon_status", "0") w:step(2) drawn = {} env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() ok(not drawn.Health, "off") env.RunConsoleCommand("vrmod_weapon_status", "1") w:step(2)
 	s.WeaponMenuCancel() env.hook.Remove("VRMod_WeaponStatus", "t") env.hook.Remove("VRMod_PostDrawWeaponSlots", "t") env.draw.SimpleText, env.ErrorNoHalt = text, halt
+	-- locked: it stays the way it opened while the hand turns and moves, and comes along with the play space
+	do env.RunConsoleCommand("vrmod_weapon_slots_lock", "1") w:step(2) local hand, plane = s.tracking.pose_righthand env.hook.Add("VRMod_DrawWeaponSlots", "l", function(_, _, pos, ang) plane = { pos, ang } return true end)
+		local function draw() env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots() env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() return plane[1], plane[2] end
+		press() move(0, 0) s.WeaponMenuCancel() press() local pos, ang = draw() H.near(pos, start + hand.ang:Forward() * 6, 0.01) local right, up = hand.ang:Right(), hand.ang:Up()
+		hand.ang = env.Angle(30, hand.ang.yaw + 70, 50) hand.pos = start + up * 1.4 local pos2, ang2 = draw() H.near(pos2, pos, 0.01, "stays") H.near(ang2:Forward():Dot(right), 1, 1e-3, "does not turn") eq(s.WeaponSlotsSelected().title, "c1", "up")
+		local origin = s.origin s.origin = origin + env.Vector(50, 0, 0) H.near(draw(), pos + env.Vector(50, 0, 0), 0.01, "walking") s.origin = origin
+		s.WeaponMenuCancel() env.RunConsoleCommand("vrmod_weapon_slots_lock", "0") w:step(2) press() hand.ang = env.Angle(0, hand.ang.yaw + 40, 0) local _, ang3 = draw() H.near(ang3:Up():Dot(hand.ang:Forward()), -1, 1e-3, "turns again") s.WeaponMenuCancel() env.hook.Remove("VRMod_DrawWeaponSlots", "l") end
 	-- colours: of the default ones, of a weapon, of the hook, off, and a tile that an addon draws itself
 	do local list, boxes, args, box = weapons, {}, {}, env.draw.RoundedBox weapons = { wep("weapon_physgun", 0, 1), wep("own", 1, 1), wep("plain", 2, 1), wep("mine", 3, 1) } weapons[2].VRMenuColor = env.Color(1, 2, 3)
 		env.draw.RoundedBox = function(_, _, _, _, _, col) boxes[col.r .. " " .. col.g .. " " .. col.b] = true end
