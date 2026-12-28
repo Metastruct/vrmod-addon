@@ -287,6 +287,16 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 	local own = 0 drawn = {} env.hook.Add("VRMod_DrawWeaponStatus", "t", function(status) own = #status return true end) env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() eq(own, 6) ok(not drawn.Health, "replaced") env.hook.Remove("VRMod_DrawWeaponStatus", "t")
 	env.RunConsoleCommand("vrmod_weapon_status", "0") w:step(2) drawn = {} env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() ok(not drawn.Health, "off") env.RunConsoleCommand("vrmod_weapon_status", "1") w:step(2)
 	s.WeaponMenuCancel() env.hook.Remove("VRMod_WeaponStatus", "t") env.hook.Remove("VRMod_PostDrawWeaponSlots", "t") env.draw.SimpleText, env.ErrorNoHalt = text, halt
+	-- colours: of the default ones, of a weapon, of the hook, off, and a tile that an addon draws itself
+	do local list, boxes, args, box = weapons, {}, {}, env.draw.RoundedBox weapons = { wep("weapon_physgun", 0, 1), wep("own", 1, 1), wep("plain", 2, 1), wep("mine", 3, 1) } weapons[2].VRMenuColor = env.Color(1, 2, 3)
+		env.draw.RoundedBox = function(_, _, _, _, _, col) boxes[col.r .. " " .. col.g .. " " .. col.b] = true end
+		env.hook.Add("VRMod_BuildWeaponSlots", "t", function(columns) columns[4].items[1].color = env.Color(9, 9, 9) columns[3].items[1].color = "red" end)
+		env.hook.Add("VRMod_DrawWeaponSlotItem", "t", function(item, x, y, w, h, big, active) args[item.title] = { w, h, big, active } return item.title == "own" end)
+		local function draw() boxes = {} env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() end
+		press() draw() ok(boxes["165 205 247"], "physgun") ok(boxes["9 9 9"], "hook") ok(boxes["20 22 30"], "plain") ok(not boxes["1 2 3"], "drawn by the addon") ok(args.own[1] > 0 and args.own[3] == false and args.own[4] == false)
+		env.hook.Remove("VRMod_DrawWeaponSlotItem", "t") draw() ok(boxes["1 2 3"], "of the weapon")
+		env.RunConsoleCommand("vrmod_weapon_colors", "0") w:step(2) draw() ok(not boxes["1 2 3"] and not boxes["165 205 247"], "off") env.RunConsoleCommand("vrmod_weapon_colors", "1") w:step(2)
+		s.WeaponMenuCancel() env.hook.Remove("VRMod_BuildWeaponSlots", "t") env.draw.RoundedBox = box weapons = list end
 	-- hooks
 	env.hook.Add("VRMod_BuildWeaponSlots", "t", function(columns) columns[1].items = {} columns[2].items[1].title = "mine" end)
 	env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) eq(move(-20, 1.4), "mine", "an emptied column is gone") env.hook.Remove("VRMod_BuildWeaponSlots", "t")

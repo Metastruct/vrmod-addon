@@ -17,6 +17,11 @@ if SERVER then return end
 						icon		path of an image
 						ammo		text, or a function that returns it
 						func		instead of weapon: runs when it is chosen
+						color		of its tile, the text gets dark or light to fit. A weapon can also
+								bring its own: SWEP.VRMenuColor = Color(255, 200, 200)
+	hook VRMod_DrawWeaponSlotItem(item, x, y, w, h, selected, active)
+						return true to draw the tile of one weapon yourself, with surface and draw. x and y are
+						its middle. selected: under the hand, it is larger then. active: it is held now
 	hook VRMod_PostDrawWeaponSlots(columns, selected, left, top, right, bottom)
 						draw what you like with surface and draw. 0, 0 is the middle, the rest is the edge of
 						the columns. weapon_status.lua uses it for health and ammo, above top
@@ -30,6 +35,7 @@ if SERVER then return end
 local session = vrmod.state.session
 
 local _, settings = vrmod.AddCallbackedConvar("vrmod_weapon_slots", nil, "1", nil, nil, nil, nil, tobool)
+vrmod.AddCallbackedConvar("vrmod_weapon_colors", nil, "1", nil, nil, nil, nil, tobool)
 
 local rowHeight, tallest, widest = 2.2, 15, 24 --units, more than tallest up or down is pushed together, and columns get narrower
 local narrowColumn, wideColumn = 4.2, 5.6
@@ -43,6 +49,12 @@ local scale = 0.03
 local colText, colDim = Color(240,242,247), Color(160,166,180)
 local colTile, colActive, colSelected = Color(20,22,30,225), Color(35,110,70,235), Color(45,125,220,250)
 local colLine = Color(200,205,215,110)
+local colDark, colHeld = Color(25,27,35), Color(60,200,115)
+local colHands = Color(247,228,170)
+local colors = { --what everybody has all the time, so that it is found quickly
+	weapon_physgun = Color(165,205,247), weapon_physcannon = Color(250,205,160), weapon_crowbar = Color(245,175,175),
+	gmod_tool = Color(178,230,185), gmod_camera = Color(212,190,242),
+}
 
 local columns, columnWidth, height
 local selected
@@ -59,6 +71,15 @@ local function Ammo(weapon)
 	end
 end
 
+local function UsableColor(color)
+	return istable(color) and isnumber(color.r) and isnumber(color.g) and isnumber(color.b)
+end
+
+local function WeaponColor(weapon)
+	if UsableColor(weapon.VRMenuColor) then return weapon.VRMenuColor end
+	return colors[weapon:GetClass()] or vrmod.IsEmptyHands(weapon) and colHands or nil
+end
+
 local function Build()
 	local slots, list = {}, {}
 	for _,weapon in ipairs(LocalPlayer():GetWeapons()) do
@@ -69,7 +90,7 @@ local function Build()
 		end
 		local items = slots[slot].items
 		items[#items+1] = { weapon = weapon, title = language.GetPhrase(weapon:GetPrintName()), icon = session.GetWeaponIcon(weapon:GetClass()),
-			ammo = Ammo(weapon), order = weapon:GetSlotPos() }
+			ammo = Ammo(weapon), order = weapon:GetSlotPos(), color = WeaponColor(weapon) }
 	end
 	table.sort(list, function(a, b) return a.slot < b.slot end)
 	for _,v in ipairs(list) do
@@ -86,6 +107,9 @@ local function Build()
 	end
 	local rows = 1
 	for _,v in ipairs(list) do
+		for _,item in ipairs(v.items) do
+			item.color = UsableColor(item.color) and item.color or nil
+		end
 		rows = math.max(rows, math.ceil(#v.items/2))
 	end
 	height = math.min(rowHeight, tallest/rows)
@@ -204,7 +228,18 @@ local function DrawItem(item, big, centered)
 		w = math.max(w, surface.GetTextSize(item.title)+62, 150)
 	end
 	local active = item.weapon and item.weapon == LocalPlayer():GetActiveWeapon()
-	draw.RoundedBox(8, x-w/2, y-h/2, w, h, big and colSelected or active and colActive or colTile)
+	local replaced
+	ProtectedCall(function() replaced = hook.Run("VRMod_DrawWeaponSlotItem", item, x, y, w, h, big or false, active or false) end)
+	if replaced == true then return end
+	surface.SetFont(font) --the hook can have changed it
+	local color = not big and settings.vrmod_weapon_colors and item.color or nil
+	local text = color and color.r*0.3 + color.g*0.59 + color.b*0.11 > 130 and colDark or colText
+	if color and active then
+		draw.RoundedBox(8, x-w/2-1, y-h/2-1, w+2, h+2, colHeld)
+		draw.RoundedBox(6, x-w/2+4, y-h/2+4, w-8, h-8, color)
+	else
+		draw.RoundedBox(8, x-w/2, y-h/2, w, h, big and colSelected or color or active and colActive or colTile)
+	end
 	local size = math.min(h-8, big and 40 or 28)
 	if item.icon then
 		surface.SetDrawColor(255,255,255,255)
@@ -212,7 +247,7 @@ local function DrawItem(item, big, centered)
 		surface.DrawTexturedRect(x-w/2+6, y-size/2, size, size)
 	end
 	local left = item.icon and size+12 or 8
-	draw.SimpleText(big and item.title or Fit(item.title, w-left-4), font, x-w/2+left, y - (ammo ~= "" and 11 or 0), colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	draw.SimpleText(big and item.title or Fit(item.title, w-left-4), font, x-w/2+left, y - (ammo ~= "" and 11 or 0), text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	if ammo ~= "" then
 		draw.SimpleText(ammo, "vrmod_menu_small", x-w/2+left, y+15, colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
