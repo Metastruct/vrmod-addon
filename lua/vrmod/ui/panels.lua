@@ -183,10 +183,17 @@ if CLIENT then
 		menu.scale = scale
 	end
 	
-	--Moving menus: hold grip while pointing at one. It stays at the same place on the pointer and turns to the head,
-	--the stick moves it closer or away. Only for menus that stand in the room, not for those on a hand,
+	--Moving menus: hold grip while pointing at one. It stays at the same place on the pointer and turns with the hand, but
+	--is always level. The stick moves it closer or away (up and down) and turns it on the spot (left and right).
+	--With vrmod_menu_rotate 0 it turns to the head by itself instead. Only for menus that stand in the room, not for those on a hand,
 	--and for those in the world (attachment 0) that have menu.movable. With menu.reach only those nearby have a pointer.
-	local grabbed --{ menu, center relative to the hand }
+	local grabbed --{ menu, center and angle relative to the hand }
+	vrmod.AddCallbackedConvar("vrmod_menu_rotate", nil, "1", nil, nil, nil, nil, tobool)
+	
+	--the stick belongs to the menu then, see input/locomotion.lua
+	function session.IsMenuGrabbed()
+		return grabbed ~= nil
+	end
 	
 	local function IsMovable(menu)
 		return menu ~= nil and (menu.attachment == 4 or menu.movable == true)
@@ -196,18 +203,36 @@ if CLIENT then
 		return pos + ang:Forward()*menu.width*menu.scale*0.5 + ang:Right()*menu.height*menu.scale*0.5
 	end
 	
-	local function UpdateGrabbed(stickY)
-		local menu, hand, hmd = grabbed.menu, session.tracking.pose_righthand, session.tracking.hmd
+	--which way somebody looks who looks straight at the menu
+	local function GrabbedDirection(center, hand)
+		if not convarValues.vrmod_menu_rotate then
+			local view = center - session.tracking.hmd.pos
+			if view:LengthSqr() < 1 then return end
+			view = view:Angle()
+			return view.pitch, view.yaw
+		end
+		local _, ang = LocalToWorld(Vector(), grabbed.offsetAng, hand.pos, hand.ang)
+		local view = ang:Up()*-1
+		if view.x^2 + view.y^2 > 0.02 then --lying flat it has no direction, it keeps the last one
+			grabbed.yaw = view:Angle().yaw
+		end
+		return view:Angle().pitch, grabbed.yaw + grabbed.turned
+	end
+	
+	local function UpdateGrabbed(stickX, stickY)
+		local menu, hand = grabbed.menu, session.tracking.pose_righthand
+		if math.abs(stickX) > 0.4 then
+			grabbed.turned = grabbed.turned + stickX*120*RealFrameTime()
+		end
 		if math.abs(stickY) > 0.4 then
 			local distance = grabbed.offset.x --along the pointer, so that it keeps pointing at the same place
 			grabbed.offset.x = math.Clamp(distance + stickY*40*RealFrameTime(), math.min(distance, 10), math.max(distance, 120))
 		end
 		local center = LocalToWorld(grabbed.offset, Angle(), hand.pos, hand.ang)
-		local view = center - hmd.pos
-		if view:LengthSqr() < 1 then return end
-		view = view:Angle()
+		local pitch, yaw = GrabbedDirection(center, hand)
+		if not pitch then return end
 		--Forward() = right, Right() = down, Up() = towards the player
-		local ang = Angle(0, view.yaw-90, 90-math.Clamp(math.NormalizeAngle(view.pitch), -80, 80))
+		local ang = Angle(0, yaw-90, 90-math.Clamp(math.NormalizeAngle(pitch), -80, 80))
 		local pos = center - ang:Forward()*menu.width*menu.scale*0.5 - ang:Right()*menu.height*menu.scale*0.5
 		grabbed.center, grabbed.ang = center, ang
 		if menu.attachment == 4 then
@@ -231,9 +256,10 @@ if CLIENT then
 		local menu = menus[session.menuFocus]
 		if not IsMovable(menu) then return end
 		local hand = session.tracking.pose_righthand
-		local offset = WorldToLocal(MenuCenter(menu, MenuTransform(menu)), Angle(), hand.pos, hand.ang)
+		local pos, ang = MenuTransform(menu)
+		local offset, offsetAng = WorldToLocal(MenuCenter(menu, pos, ang), ang, hand.pos, hand.ang)
 		if offset:LengthSqr() < 1 then return end
-		grabbed = { menu = menu, offset = offset }
+		grabbed = { menu = menu, offset = offset, offsetAng = offsetAng, yaw = ang.yaw+90, turned = 0 }
 		vrmod.MenuFeedback("click")
 	end
 	
@@ -257,7 +283,8 @@ if CLIENT then
 		if grabbed then
 			if menus[grabbed.menu.uid] == grabbed.menu then
 				local stick = session.input.vector2_smoothturn
-				UpdateGrabbed(stick and math.abs(stick.y) > math.abs(stick.x) and stick.y or 0)
+				local vertical = stick and math.abs(stick.y) > math.abs(stick.x)
+				UpdateGrabbed(stick and not vertical and stick.x or 0, vertical and stick.y or 0)
 			else
 				grabbed = nil
 			end

@@ -66,7 +66,7 @@ local function start()
 		end
 		local plyPos = ply:GetPos()
 		local stick = session.input.vector2_smoothturn
-		local scrolling = (session.menuFocus or session.GetPhysgunTarget()) and math.abs(stick.y) > math.abs(stick.x)
+		local scrolling = session.IsMenuGrabbed() or (session.menuFocus or session.GetPhysgunTarget()) and math.abs(stick.y) > math.abs(stick.x)
 		local turnAmount = scrolling and 0 or convarValues.smoothTurn and -stick.x * convarValues.smoothTurnRate * RealFrameTime() or session.changedInputs.boolean_turnright and -30 or session.changedInputs.boolean_turnleft and 30 or 0
 		if turnAmount ~= 0 then
 			session.origin = LocalToWorld( session.origin-plyPos, zeroAng, plyPos, Angle(0,turnAmount,0) )

@@ -2,7 +2,7 @@ if SERVER then return end
 
 --[[
 
-	The vr chat window: messages and switches for the microphone and name tags.
+	The vr chat window: messages and switches for the microphone, name tags and the chat above the left hand.
 
 	Addons can replace or extend it:
 
@@ -156,6 +156,7 @@ local function CreateWindow()
 	end
 	TopButton("X", nil, 48, vrmod.CloseChat)
 	TopButton("Name tags", "icon16/tag_blue.png", 180, ToggleNametags, function() return nametags end)
+	TopButton("Hand chat", "icon16/comments.png", 180, function() session.ToggleHandChat() end, function() return session.IsHandChatOn() end)
 	TopButton(function() return vrmod.IsMicrophoneOn() and "Mic on" or "Mic off" end, "icon16/sound.png", 150, function()
 		vrmod.SetMicrophone(not vrmod.IsMicrophoneOn())
 	end, vrmod.IsMicrophoneOn)

@@ -45,6 +45,19 @@ vrmod.AddCallbackedConvar("vrmod_hand_chat_time", nil, "12", nil, nil, nil, nil,
 vrmod.AddCallbackedConvar("vrmod_hand_chat_size", nil, "1", nil, nil, nil, nil, tonumber)
 vrmod.AddCallbackedConvar("vrmod_hand_chat_dim", nil, "0.35", nil, nil, nil, nil, tonumber)
 
+--the switch in the chat window, turning it on again goes back to the mode it had
+local lastMode = 2
+function session.IsHandChatOn()
+	return settings.vrmod_hand_chat ~= 0
+end
+function session.ToggleHandChat()
+	local on = session.IsHandChatOn()
+	if on then
+		lastMode = settings.vrmod_hand_chat or 2
+	end
+	RunConsoleCommand("vrmod_hand_chat", on and "0" or tostring(lastMode))
+end
+
 surface.CreateFont("vrmod_hand_chat", { font = "Roboto", size = 28, weight = 500, antialias = true, extended = true })
 surface.CreateFont("vrmod_hand_chat_small", { font = "Roboto", size = 20, weight = 500, antialias = true, extended = true })
 

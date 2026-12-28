@@ -6,7 +6,7 @@ local files = {
 		"hud", "quick_menu", "favourite_weapons", "quick_menu_custom", "object_menu", "focus_hint", "hand_info", "hand_chat", "voice_bubble", "worldtips", "map_browser", "help_speech", "changelog", "halos" },
 	body = { "bonemath", "character", "full_body", "hands", "playermodel", "face_tracking" },
 	interaction = { "grab_feedback", "pickup", "pickup_arcvr", "climbing", "doors", "flashlight", "physgun", "viewmodel_info" },
-	hacks = { "spawn_with_toolgun" },
+	hacks = { "spawn_with_toolgun", "icon_clipping" },
 	pages = { "settings_page" },
 }
 

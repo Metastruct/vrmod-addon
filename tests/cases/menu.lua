@@ -159,6 +159,7 @@ test("menu: grip moves the menu, it faces the head and opens there again", new, 
 	local w = t:world() local a = H.players(w, "alice")
 	H.startVR(a) H.settle(w)
 	local s, env = session(a), a.env
+	env.GetConVar("vrmod_menu_rotate"):SetBool(false)
 	local menu, open = nil, env.VRUtilMenuOpen
 	env.VRUtilMenuOpen = function(...) menu = open(...) return menu end
 	s.MenuOpen() ok(menu)
@@ -715,4 +716,67 @@ test("height: measures standing and sitting after a countdown, refuses nonsense 
 	hmd.pos.z = 1.1 measure("I am sitting") eq(s.scale, scale) eq(env.GetConVar("vrmod_seated"):GetBool(), true) w:step(2) H.near(s.tracking.hmd.pos.z - s.origin.z, 66.8, 0.1) local offset = env.GetConVar("vrmod_seatedoffset"):GetFloat() measure("I am sitting") H.near(env.GetConVar("vrmod_seatedoffset"):GetFloat(), offset, 0.05, "the offset doesn't count")
 	hmd.pos.z = 1.6 measure("I am standing") eq(env.GetConVar("vrmod_seated"):GetBool(), false) H.near(s.scale, scale, 0.05)
 	hmd.pos.x = hmd.pos.x + 5 w:step(3) eq(env.VRUtilIsMenuOpen("heightmenu"), false, "walked away") eq(env.vrmod.GetMirror(), nil) hmd.pos.z = z
+end)
+
+test("chat: the hand chat can be switched in the chat window", new, function(t)
+	local w = t:world()
+	local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local session = a.env.vrmod.state.session
+	local cv = a.env.GetConVar("vrmod_hand_chat")
+	eq(session.IsHandChatOn(), true, "on by default")
+	session.ToggleHandChat() w:step(1) eq(cv:GetInt(), 0) eq(session.IsHandChatOn(), false)
+	session.ToggleHandChat() w:step(1) eq(cv:GetInt(), 2) eq(session.IsHandChatOn(), true)
+	cv:SetInt(1) session.ToggleHandChat() w:step(1) session.ToggleHandChat() w:step(1) eq(cv:GetInt(), 1, "the mode it had before")
+end)
+
+test("spawn menu: model icons are cut off at the edge of the list", new, function(t)
+	local w = t:world()
+	local a = H.players(w, "alice")
+	local env, icon, log, target = a.env, {}, {}, nil
+	icon.Paint = function() log[#log + 1] = "paint" end
+	icon.PaintOver = function() log[#log + 1] = "over" end
+	env.vgui.GetControlTable = function(name) return name == "SpawnIcon" and icon or nil end
+	env.render.GetRenderTarget = function() return target end
+	env.render.SetScissorRect = function(x, y, x2, y2, on) log[#log + 1] = on and table.concat({ x, y, x2, y2 }, ",") or "off" end
+	env.hook.Run("PreGamemodeLoaded")
+	local function panel(parent, x, y, width, height)
+		return { IsValid = function() return true end, GetParent = function() return parent end, GetWide = function() return width end, GetTall = function() return height end,
+			LocalToScreen = function() return x, y end, Paint = icon.Paint, PaintOver = icon.PaintOver }
+	end
+	local list = panel(nil, 100, 50, 300, 200)
+	local function draw(y) log = {} w:step(1) log = {} local p = panel(list, 120, y, 64, 64) p:Paint(64, 64) p:PaintOver(64, 64) return table.concat(log, " ") end
+	target = {} eq(draw(60), "paint over", "not in vr")
+	H.startVR(a) H.settle(w)
+	eq(draw(20), "120,50,184,84 paint off over", "top edge") eq(draw(230), "120,230,184,250 paint off over", "bottom edge")
+	eq(draw(-60), "0,0,1,1 paint off over", "outside of the list")
+	target = nil eq(draw(20), "paint over", "on the desktop")
+end)
+
+test("menu: a grabbed menu turns with the hand and the stick, and stays level", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local s, env = session(a), a.env
+	local menu, open = nil, env.VRUtilMenuOpen
+	env.VRUtilMenuOpen = function(...) menu = open(...) return menu end
+	s.MenuOpen()
+	local function angle() local _, ang = env.LocalToWorld(menu.pos, menu.ang, s.origin, s.originAngle) return ang end
+	local function turned(from) return math.abs(env.math.NormalizeAngle(angle().yaw - from)) end
+	local function level() return math.abs(angle():Forward().z) end --Forward is the right edge
+	local function input(down) s.input.boolean_right_pickup = down env.hook.Run("VRMod_Input", "boolean_right_pickup", down) end
+	local frame = env.hook.GetTable().VRMod_PreRender.vrmod_ui
+	local hand = s.tracking.pose_righthand
+	eq(s.IsMenuGrabbed(), false)
+	local start = angle()
+	s.menuFocus = "mainmenu" s.menuCursorX, s.menuCursorY = 5, 5 input(true) frame()
+	eq(s.IsMenuGrabbed(), true) ok(turned(start.yaw) < 0.1, "does not jump") ok(math.abs(angle().roll - start.roll) < 0.1, "same tilt")
+	hand.pos = hand.pos + H.V(0, 0, 10) frame() ok(turned(start.yaw) < 0.1, "moving does not turn it")
+	hand.ang = H.A(hand.ang.pitch, hand.ang.yaw + 30, hand.ang.roll) frame() ok(math.abs(turned(start.yaw) - 30) < 0.5, "turns with the hand")
+	hand.ang = H.A(hand.ang.pitch, hand.ang.yaw, hand.ang.roll + 40) frame() ok(level() < 0.001, "stays level")
+	local before = angle().yaw
+	s.input.vector2_smoothturn = env.Vector(1, 0, 0) for _ = 1, 10 do frame() end s.input.vector2_smoothturn = env.Vector()
+	ok(turned(before) > 1, "the stick turns it") ok(level() < 0.001)
+	local last = angle().yaw
+	input(false) eq(s.IsMenuGrabbed(), false) hand.ang = H.A(0, 0, 0) frame() ok(turned(last) < 0.01, "stays")
+	s.MenuClose() s.MenuOpen() ok(turned(last) < 0.1, "opens there again")
 end)

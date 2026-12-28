@@ -2,7 +2,7 @@ if SERVER then return end
 
 --[[
 
-	A mirror to see yourself. Hold grip while pointing at it to move it, the stick moves it closer or away. It either comes
+	A mirror to see yourself. Hold grip while pointing at it to move it, the stick moves it closer or away and turns it. It either comes
 	along when walking and turning with the sticks, or stays where it was put in the world.
 	The picture is made for each eye from the reflected position, and only while the eye is in front of the mirror.
 

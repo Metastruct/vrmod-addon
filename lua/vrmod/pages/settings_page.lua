@@ -96,6 +96,7 @@ Add("vrmod_menu_position", { title = "Reset menu position", group = "Menu", func
 	session.MenuOpen()
 end })
 
+Toggle("vrmod_menu_rotate", "Moving windows turns them too", "Menu")
 Toggle("vrmod_quickmenu", "Hold menu button: quick menu", "Menu")
 Toggle("vrmod_menu_doubletap", "Menu button twice: last weapon", "Menu")
 Toggle("vrmod_keyboard", "Keyboard for text fields", "Menu")
