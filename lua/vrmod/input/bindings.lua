@@ -1974,6 +1974,38 @@ local function WriteBindingFiles()
 	file.Write("vrmod/vrmod_bindings_vive_tracker_waist.txt",session.bindings_vive_tracker_waist)
 end
 
+--SteamVR keeps the bindings of every player per application. As steam.app.4000 an old binding somebody made for another
+--version of vrmod would hide the default ones, so vrmod is an application of its own, with a name and a picture.
+--The old bindings stay where they are, "vrmod_own_app 0" goes back to them.
+--The hook VRMod_AppIdentity can return another table like this one, or false to stay steam.app.4000.
+local cv_ownApp = CreateClientConVar("vrmod_own_app", "1", true, false, "Be an application of its own in SteamVR, with its own controller bindings", 0, 1)
+local identity = {
+	key = "metastruct.vrmod",
+	name = "Garry's Mod VR",
+	image = "https://shared.steamstatic.com/store_item_assets/steam/apps/4000/header.jpg",
+}
+
+function session.SetApplicationKey()
+	if not VRMOD_SetApplicationKey or not cv_ownApp:GetBool() then return end --older modules don't have it
+	local app = hook.Run("VRMod_AppIdentity", table.Copy(identity))
+	if app == false then return end
+	if not istable(app) then app = identity end
+	file.Write("vrmod/vrmod_app.json", util.TableToJSON({
+		source = "builtin",
+		applications = {{
+			app_key = app.key,
+			launch_type = "url",
+			url = "steam://launch/4000",
+			image_path = app.image,
+			strings = { en_us = { name = app.name } },
+		}},
+	}, true))
+	local ok, err = VRMOD_SetApplicationKey("vrmod/vrmod_app.json", app.key)
+	if not ok then
+		print("VRMod: SteamVR did not accept the application "..app.key.." ("..tostring(err).."), using the bindings of Garry's Mod")
+	end
+end
+
 --raise the number below after every change of the bindings, otherwise they never reach the disk
 local cv_bindingVersion = CreateClientConVar("vrmod_bindingversion", "0", true, false)
 if cv_bindingVersion:GetInt() ~= 20 then --not just older, other versions of vrmod use the same convar and files

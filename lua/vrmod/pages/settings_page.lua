@@ -166,6 +166,9 @@ if VRMOD_SetThreadedFrames then
 	Toggle("vrmod_multicore", "Multicore rendering", restart)
 end
 Choice("vrmod_desktopview", "Desktop", restart, 1, { "nothing", "left eye", "right eye" })
+if VRMOD_SetApplicationKey then
+	Toggle("vrmod_own_app", "Own SteamVR bindings", restart)
+end
 if VRMOD_SRanipalInit then
 	Toggle("vrmod_use_sranipal", "SRanipal face tracking", restart)
 end

@@ -316,6 +316,13 @@ if CLIENT then
 		session.input, session.changedInputs = input, changed
 	end
 
+	local function DrawDesktopMessage(text)
+		render.Clear(0,0,0,255,true,true)
+		cam.Start2D()
+		draw.DrawText( text, "DermaLarge", ScrW() / 2, ScrH() / 2, Color( 255,255,255, 255 ), TEXT_ALIGN_CENTER )
+		cam.End2D()
+	end
+
 	function VRUtilClientStart()
 		local error = vrmod.GetStartupError()
 		if error then
@@ -382,6 +389,7 @@ if CLIENT then
 		
 		
 		--set up active bindings
+		session.SetApplicationKey()
 		VRMOD_SetActionManifest("vrmod/vrmod_action_manifest.txt")
 		VRMOD_SetActiveActionSets("/actions/base", LocalPlayer():InVehicle() and "/actions/driving" or "/actions/main")
 		VRUtilLoadCustomActions()
@@ -508,14 +516,8 @@ if CLIENT then
 			end
 			
 			--
-			--linux keeps rendering without focus, otherwise using a desktop overlay or another window turns the headset black
-			local needsFocus = not system.IsLinux() and not system.HasFocus()
-			if needsFocus or #session.errorText > 0 then
-				render.Clear(0,0,0,255,true,true)
-				cam.Start2D()
-				local text = needsFocus and "Please focus the game window" or session.errorText
-				draw.DrawText( text, "DermaLarge", ScrW() / 2, ScrH() / 2, Color( 255,255,255, 255 ), TEXT_ALIGN_CENTER )
-				cam.End2D()
+			if #session.errorText > 0 then
+				DrawDesktopMessage(session.errorText)
 				return true
 			end
 			
@@ -597,7 +599,11 @@ if CLIENT then
 
 			render.PopRenderTarget( session.rt )
 			
-			if desktopView > 1 then
+			--The headset always gets its picture, otherwise it freezes while a desktop overlay or another window is used.
+			--Only the desktop says that the game has no keyboard and mouse. Linux shows the normal view there.
+			if not system.IsLinux() and not system.HasFocus() then
+				DrawDesktopMessage("Please focus the game window")
+			elseif desktopView > 1 then
 				surface.SetDrawColor(255,255,255,255)
 				surface.SetMaterial(mat_rt)
 				render.CullMode(1)

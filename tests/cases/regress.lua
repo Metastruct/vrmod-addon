@@ -246,18 +246,40 @@ test("full body: calibration help is on the left, faces the player and goes away
 	H.stopVR(a) eq(drawn(), nil, "after leaving VR")
 end)
 
-test("rendering: the headset keeps its picture when the window loses focus on linux", { baseline = "nothing is rendered without focus" }, function(t)
+test("rendering: the headset keeps its picture when the window loses focus", { baseline = "nothing is rendered without focus" }, function(t)
 	local w = t:world()
 	local a = H.players(w, "alice")
 	H.startVR(a) H.settle(w)
 	local env, views = a.env, 0
 	env.render.RenderView = function() views = views + 1 end
-	env.system.HasFocus = function() return false end
+	local focused, message = false, nil
+	env.system.HasFocus = function() return focused end
+	env.draw.DrawText = function(text) message = text end
 	for _, linux in ipairs { true, false } do
 		env.system.IsLinux = function() return linux end
-		views = 0 w:step(3)
-		eq(views > 0, linux, linux and "linux" or "other systems")
+		views, message = 0, nil w:step(3)
+		ok(views > 0, linux and "linux" or "other systems")
+		eq(message, not linux and "Please focus the game window" or nil, "message on the desktop")
 	end
+	focused, message = true, nil w:step(3) eq(message, nil, "gone with the focus")
+end)
+
+test("steamvr: vrmod is an application of its own", { baseline = "it was steam.app.4000" }, function(t)
+	local w = t:world()
+	local a = H.players(w, "alice")
+	local env, calls = a.env, {}
+	local SetActionManifest = env.VRMOD_SetActionManifest
+	env.VRMOD_SetActionManifest = function(...) calls[#calls + 1] = "actions" return SetActionManifest(...) end
+	env.VRMOD_SetApplicationKey = function(path, key) calls[#calls + 1] = key eq(path, "vrmod/vrmod_app.json") return true end
+	local function start() calls = {} H.startVR(a) H.stopVR(a) return table.concat(calls, " ") end
+	eq(start(), "metastruct.vrmod actions", "before the actions")
+	env.hook.Add("VRMod_AppIdentity", "test", function(app) app.key = "my.app" return app end)
+	eq(start(), "my.app actions", "replaced by the hook")
+	env.hook.Add("VRMod_AppIdentity", "test", function() return false end)
+	eq(start(), "actions", "refused by the hook")
+	env.hook.Remove("VRMod_AppIdentity", "test")
+	env.GetConVar("vrmod_own_app"):SetInt(0) eq(start(), "actions", "turned off")
+	env.GetConVar("vrmod_own_app"):SetInt(1) env.VRMOD_SetApplicationKey = nil eq(start(), "actions", "older module")
 end)
 
 test("help speech: plays while looked at, pauses when looking away", { baseline = "there is no help speech" }, function(t)
