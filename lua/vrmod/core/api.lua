@@ -6,6 +6,32 @@ local state = vrmod.state
 local session, players = state.session, state.players
 local Lookup = state.Lookup
 
+--The hands: vr needs a weapon that is no weapon. It has its own, but if the player gets such a weapon from the gamemode or
+--another addon anyway, that one is used, so that there aren't two of them.
+--	SWEP.EmptyHands = true			marks a weapon as empty hands
+--	hook VRMod_IsEmptyHands(weapon)	return true or false to decide it yourself
+--	vrmod_shared_hands 0 (server)	always the own hands
+local ownHands = "weapon_vrmod_empty"
+local sharedHands = CreateConVar("vrmod_shared_hands", "1", FCVAR_ARCHIVE + FCVAR_REPLICATED, "Use the empty hands of the gamemode or another addon instead of a second pair")
+
+function vrmod.IsEmptyHands( weapon )
+	if not IsValid(weapon) then return false end
+	if weapon:GetClass() == ownHands then return true end
+	if not sharedHands:GetBool() then return false end
+	local result = hook.Run("VRMod_IsEmptyHands", weapon)
+	if result ~= nil then return result end
+	return weapon.EmptyHands == true
+end
+
+--the weapon, or NULL. The own hands only count if there are no others
+function vrmod.GetEmptyHands( ply )
+	ply = ply or LocalPlayer()
+	for _,weapon in ipairs(ply:GetWeapons()) do
+		if weapon:GetClass() ~= ownHands and vrmod.IsEmptyHands(weapon) then return weapon end
+	end
+	return ply:GetWeapon(ownHands)
+end
+
 local convars, convarValues = {}, {}
 function vrmod.AddCallbackedConvar(cvarName, valueName, defaultValue, flags, helptext, min, max, conversionFunc, callbackFunc)
 	valueName, flags, conversionFunc = (valueName or cvarName), (flags or FCVAR_ARCHIVE), (conversionFunc or function(val) return val end)
@@ -72,8 +98,7 @@ if CLIENT then
 	end
 	
 	function vrmod.UsingEmptyHands( ply )
-		local wep = ply and ply:GetActiveWeapon() or LocalPlayer():GetActiveWeapon()
-		return IsValid(wep) and wep:GetClass() == "weapon_vrmod_empty" or false
+		return vrmod.IsEmptyHands((ply or LocalPlayer()):GetActiveWeapon())
 	end
 	
 	function vrmod.GetHMDPos( ply )
@@ -557,8 +582,7 @@ elseif SERVER then
 	end
 	
 	function vrmod.UsingEmptyHands( ply )
-		local wep = ply:GetActiveWeapon()
-		return IsValid(wep) and wep:GetClass() == "weapon_vrmod_empty" or false
+		return vrmod.IsEmptyHands(ply:GetActiveWeapon())
 	end
 	
 	local function UpdateWorldPoses( ply, playerTable )

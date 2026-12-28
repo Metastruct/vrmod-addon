@@ -27,6 +27,10 @@ local favourites = CreateClientConVar("vrmod_favourite_weapons", default)
 local titles = { last = "Last weapon", all = "All weapons", gmod_tool = "Tool gun", weapon_vrmod_empty = "Hands", weapon_physgun = "Physics gun", weapon_physcannon = "Gravity gun", weapon_pistol = "Pistol", weapon_crowbar = "Crowbar" }
 local icons = { gmod_tool = "icon16/wand.png", weapon_vrmod_empty = "icon16/user.png" }
 
+local function Weapon(class) --the hands can be those of another addon, see vrmod.GetEmptyHands
+	return class == "weapon_vrmod_empty" and vrmod.GetEmptyHands() or LocalPlayer():GetWeapon(class)
+end
+
 local function Title(class)
 	if not titles[class] then
 		local weapon = LocalPlayer():GetWeapon(class)
@@ -43,7 +47,7 @@ end
 local function Icon(class)
 	if not icons[class] then
 		local path = "entities/"..class..".png"
-		icons[class] = file.Exists("materials/"..path, "GAME") and path or "icon16/gun.png"
+		icons[class] = file.Exists("materials/"..path, "GAME") and path or vrmod.IsEmptyHands(LocalPlayer():GetWeapon(class)) and icons.weapon_vrmod_empty or "icon16/gun.png"
 	end
 	return icons[class]
 end
@@ -88,7 +92,7 @@ local function Item(class)
 		return { id = "all", title = titles.all, icon = "icon16/gun.png", func = function() VRUtilWeaponMenuOpen() end }
 	end
 	local last = class == "last"
-	local weapon = last and session.GetPreviousWeapon() or not last and LocalPlayer():GetWeapon(class)
+	local weapon = last and session.GetPreviousWeapon() or not last and Weapon(class)
 	if not IsValid(weapon) then return end --its place stays empty, the others don't move
 	return { id = class, title = last and "Last: "..Title(weapon:GetClass()) or Title(class), icon = last and "icon16/arrow_undo.png" or Icon(class),
 		state = function() return LocalPlayer():GetActiveWeapon() == weapon end,
@@ -173,7 +177,7 @@ hook.Add("VRMod_BuildMenu","vrmod_favourite_weapons",function()
 	AddChoice(2, "If I don't have that")
 	local classes, sorted = {}, {}
 	for _,weapon in ipairs(LocalPlayer():GetWeapons()) do
-		classes[weapon:GetClass()] = true
+		classes[vrmod.IsEmptyHands(weapon) and "weapon_vrmod_empty" or weapon:GetClass()] = true
 	end
 	for _,place in pairs(Get()) do --also those that are chosen but not there now
 		for _,class in ipairs(Split(place)) do

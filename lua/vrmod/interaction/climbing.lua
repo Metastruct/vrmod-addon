@@ -880,7 +880,7 @@ if CLIENT then
 
 								end)
 
-								input.SelectWeapon(LocalPlayer():GetWeapon("weapon_vrmod_empty"))
+								input.SelectWeapon(vrmod.GetEmptyHands())
 								break
 							end
 						end

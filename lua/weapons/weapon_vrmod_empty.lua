@@ -10,6 +10,9 @@ SWEP.WorldModel = ""
 
 SWEP.DrawAmmo = false
 
+SWEP.Weight = 0
+SWEP.AutoSwitchTo = false --it is given after the weapons of the gamemode, the chosen one stays
+
 SWEP.Primary.Ammo = "none"
 SWEP.Primary.ClipSize = -1
 SWEP.Primary.DefaultClip = -1

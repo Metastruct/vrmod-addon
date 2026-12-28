@@ -638,6 +638,43 @@ elseif SERVER then
 		net.SendOmit(ply)
 	end)
 	
+	--gives the own hands only if the player has no others, and takes them away when others come. Returns the weapon
+	local function GiveEmptyHands(ply)
+		local hands = vrmod.GetEmptyHands(ply)
+		if not IsValid(hands) then
+			ply:Give("weapon_vrmod_empty")
+			return ply:GetWeapon("weapon_vrmod_empty")
+		end
+		if hands:GetClass() ~= "weapon_vrmod_empty" and ply:HasWeapon("weapon_vrmod_empty") then
+			if ply:GetActiveWeapon() == ply:GetWeapon("weapon_vrmod_empty") then
+				ply:SelectWeapon(hands:GetClass())
+			end
+			ply:StripWeapon("weapon_vrmod_empty")
+		end
+		return hands
+	end
+	
+	local function GiveEmptyHandsSoon(ply) --when the gamemode has given its weapons
+		timer.Simple(0,function()
+			if IsValid(ply) and players[ply] ~= nil and ply:Alive() then
+				GiveEmptyHands(ply)
+			end
+		end)
+	end
+	
+	hook.Add("WeaponEquip","vrutil_hook_weaponequip",function(weapon, ply)
+		if players[ply] ~= nil and vrmod.IsEmptyHands(weapon) then
+			GiveEmptyHandsSoon(ply)
+		end
+	end)
+	
+	local function SendWeapon(ply, weapon)
+		net.Start("vrutil_net_switchweapon")
+		net.WriteString(IsValid(weapon) and weapon:GetClass() or "")
+		net.WriteString(IsValid(weapon) and not vrmod.IsEmptyHands(weapon) and weapon:GetWeaponViewModel() or "") --hands may have any model, it is not to be seen
+		net.Send(ply)
+	end
+	
 	vrmod.NetReceiveLimited("vrutil_net_join",5,2,function(len, ply)
 		state.Sync()
 		if players[ply] ~= nil then 
@@ -652,8 +689,14 @@ elseif SERVER then
 		})
 		viewOffsets[ply] = {original = ply:GetViewOffset(), current = Vector(0,0,0)}
 		
-		ply:Give("weapon_vrmod_empty")
-		ply:SelectWeapon("weapon_vrmod_empty")
+		local hands = GiveEmptyHands(ply)
+		if IsValid(hands) then
+			if ply:GetActiveWeapon() == hands then --nothing is switched then
+				SendWeapon(ply, hands)
+			else
+				ply:SelectWeapon(hands:GetClass())
+			end
+		end
 		
 		--relay join message to everyone except players that aren't fully loaded in yet
 		local omittedPlayers = {}
@@ -720,7 +763,7 @@ elseif SERVER then
 	hook.Add("PlayerSpawn","vrutil_hook_playerspawn",function(ply)
 		local entry = players[ply]
 		if entry ~= nil then
-			ply:Give("weapon_vrmod_empty")
+			GiveEmptyHandsSoon(ply)
 
 			if entry.fullBody ~= nil and not entry.fullBodyOff then --resume, it could have been off because of a vehicle or the walk button
 				entry.fullBody = not ply:InVehicle()
@@ -732,25 +775,17 @@ elseif SERVER then
 	
 	hook.Add("PlayerSwitchWeapon","vrutil_hook_playerswitchweapon",function(ply, old, new)
 		if players[ply] ~= nil then
-			net.Start("vrutil_net_switchweapon")
-			if IsValid(new) then
-				net.WriteString(new:GetClass())
-				net.WriteString(new:GetWeaponViewModel())
-			else
-				net.WriteString("")
-				net.WriteString("")
-			end
-			net.Send(ply)
-			timer.Simple(0,function()
-				--new:AddEffects(EF_NODRAW) 
-			end)
+			SendWeapon(ply, new)
 		end
 	end)
 	
 	hook.Add("PlayerEnteredVehicle","vrutil_hook_playerenteredvehicle",function(ply, veh)
 		if players[ply] ~= nil then
-			ply:SelectWeapon("weapon_vrmod_empty")
-			ply:SetActiveWeapon(ply:GetWeapon("weapon_vrmod_empty"))
+			local hands = GiveEmptyHands(ply)
+			if IsValid(hands) then
+				ply:SelectWeapon(hands:GetClass())
+				ply:SetActiveWeapon(hands)
+			end
 			net.Start("vrutil_net_entervehicle")
 			net.Send(ply)
 		end

@@ -139,7 +139,7 @@ function H.devicePos(c, name)
 end
 -- the hand as the addon sees it: the device pose plus the vrmod_controlleroffset_* convars
 function H.handPos(c, side) return (c.env.vrmod[side == "left" and "GetLeftHandPos" or "GetRightHandPos"]()) end
-local boneShort = { pelvis = "Pelvis", head = "Head1", lhand = "L_Hand", rhand = "R_Hand", lfoot = "L_Foot", rfoot = "R_Foot", lcalf = "L_Calf", lforearm = "L_Forearm", lfinger = "L_Finger1" }
+local boneShort = { pelvis = "Pelvis", head = "Head1", lhand = "L_Hand", rhand = "R_Hand", lfoot = "L_Foot", rfoot = "R_Foot", lcalf = "L_Calf", lforearm = "L_Forearm", lfinger = "L_Finger1", rfinger = "R_Finger1" }
 -- bone as it was when the viewer's realm last drew this player
 function H.bone(c, ed, name)
 	local d = D[c:ent(ed)]

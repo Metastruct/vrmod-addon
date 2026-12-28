@@ -3,10 +3,10 @@ if SERVER then return end
 --[[
 
 	The weapon menu as columns in front of the hand: one for every weapon slot that has something in it, side by side.
-	The hand starts in the middle. Move it up or down to a weapon, and sideways to another slot. Letting go of the button
-	takes the weapon, letting go at the height of the start takes nothing.
+	The hand starts in the middle. Move it towards a weapon, the nearest one is chosen. Letting go of the button takes it,
+	letting go in the middle takes nothing.
 	The first weapon of a slot is one step up, the second one step down, the third two steps up and so on, so that the
-	first ones are always near.
+	first ones are always near. All of it keeps facing the eyes, so that the text can be read from anywhere.
 
 	vrmod_weapon_slots 0 brings the old window back. To replace the whole menu use VRMod_WeaponMenuOpen, see weapon_select.lua
 
@@ -16,6 +16,9 @@ if SERVER then return end
 						icon		path of an image
 						ammo		text, or a function that returns it
 						func		instead of weapon: runs when it is chosen
+	hook VRMod_PostDrawWeaponSlots(columns, selected, left, top, right, bottom)
+						draw what you like with surface and draw. 0, 0 is the middle, the rest is the edge of
+						the columns. weapon_status.lua uses it for health and ammo, above top
 	hook VRMod_DrawWeaponSlots(columns, selected, pos, ang, tip)
 						return true to draw it yourself. selected: item or nil. pos and ang: the middle, for cam.Start3D2D.
 						item.x and item.y: where it is from there, in units to the right and up. tip: the hand there
@@ -27,18 +30,20 @@ local session = vrmod.state.session
 local _, settings = vrmod.AddCallbackedConvar("vrmod_weapon_slots", nil, "1", nil, nil, nil, nil, tobool)
 
 local forward = 6 --it is drawn this far in front of the hand, which would cover it
-local columnWidth, rowHeight, tallest = 4.2, 1.9, 15 --units, more than tallest up or down is pushed together
+local rowHeight, tallest, widest = 2.2, 15, 24 --units, more than tallest up or down is pushed together, and columns get narrower
+local narrowColumn, wideColumn = 4.2, 5.6
 local gain = 1.5 --the point moves this much further than the hand
-local margin = 0.2 --of a column or row: another one has to be this much nearer, so that it doesn't flicker
+local middle = 1.4 --units of the point, about 2.5 cm of the hand: nothing is chosen there
+local margin = 0.35 --units, another one has to be this much nearer, so that it doesn't flicker
 local scale = 0.03
 
 local colText, colDim = Color(240,242,247), Color(160,166,180)
 local colTile, colActive, colSelected = Color(20,22,30,225), Color(35,110,70,235), Color(45,125,220,250)
 local colLine = Color(200,205,215,110)
 
-local columns, height
-local column, row, selected
-local localStart, localCenter, localAng
+local columns, columnWidth, height
+local selected
+local localStart, localCenter --relative to the play space, so that it comes along when walking and turning
 local tipX, tipY = 0, 0
 
 local function Ammo(weapon)
@@ -81,6 +86,7 @@ local function Build()
 		rows = math.max(rows, math.ceil(#v.items/2))
 	end
 	height = math.min(rowHeight, tallest/rows)
+	columnWidth = math.Clamp(widest/#list, narrowColumn, wideColumn)
 	for k,v in ipairs(list) do
 		v.x = (k-(#list+1)/2)*columnWidth
 		for i,item in ipairs(v.items) do
@@ -91,39 +97,33 @@ local function Build()
 	return list
 end
 
---an item of the column, the last one if the hand is further than that
-local function ItemAt(k, r)
-	local best
-	for _,item in ipairs(columns[k].items) do
-		if r > 0 and item.row > 0 and item.row <= r or r < 0 and item.row < 0 and item.row >= r then
-			if not best or math.abs(item.row) > math.abs(best.row) then
-				best = item
-			end
-		end
-	end
-	return best
+--the middle, and the angle of a plane there that faces the eyes: Forward() = right, Right() = down
+local function Plane()
+	local pos = LocalToWorld(localCenter, Angle(), session.origin, session.originAngle)
+	local view = (pos - session.tracking.hmd.pos):Angle()
+	return pos, Angle(0, view.yaw-90, 90-math.NormalizeAngle(view.pitch))
 end
 
 local function Update()
-	local start = LocalToWorld(localStart, localAng, session.origin, session.originAngle)
-	local _, ang = LocalToWorld(localCenter, localAng, session.origin, session.originAngle)
+	local start = LocalToWorld(localStart, Angle(), session.origin, session.originAngle)
+	local _, ang = Plane()
 	local offset = session.tracking.pose_righthand.pos - start
 	tipX, tipY = offset:Dot(ang:Forward())*gain, -offset:Dot(ang:Right())*gain
-	--sideways
-	local best, bestDistance
-	for k,v in ipairs(columns) do
-		local distance = math.abs(tipX-v.x) - (k == column and margin*columnWidth or 0)
-		if not best or distance < bestDistance then
-			best, bestDistance = k, distance
+	if math.abs(offset.z*gain) > math.abs(tipY) then --seen from above up is away from the eyes, but straight up is up as well
+		tipY = offset.z*gain
+	end
+	--the nearest one, but nothing around the middle
+	local item, itemDistance
+	if math.sqrt(tipX*tipX + tipY*tipY) > middle - (selected and margin or 0) then
+		for _,v in ipairs(columns) do
+			for _,other in ipairs(v.items) do
+				local distance = math.sqrt((tipX-other.x)^2 + (tipY+0.1-other.y)^2) - (other == selected and margin or 0) --the first one of a slot if it is only sideways
+				if not item or distance < itemDistance then
+					item, itemDistance = other, distance
+				end
+			end
 		end
 	end
-	--up and down
-	local r = math.Round(tipY/height)
-	if r ~= row and math.abs(tipY/height-row) < 0.5+margin then
-		r = row
-	end
-	column, row = best, r
-	local item = ItemAt(column, row)
 	if item ~= selected then
 		selected = item
 		if item then
@@ -143,12 +143,9 @@ function session.WeaponSlotsOpen()
 	local list = Build()
 	if #list == 0 then return false end
 	columns = list
-	local yaw = hmd.ang.yaw
-	local ang = Angle(0,yaw-90,90) --Forward() = right, Right() = down, Up() = towards the player
-	localStart, localAng = WorldToLocal(hand.pos, ang, session.origin, session.originAngle)
-	localCenter = WorldToLocal(hand.pos + Angle(0,yaw,0):Forward()*forward, ang, session.origin, session.originAngle)
-	row, selected = 0, nil
-	column = math.ceil(#list/2)
+	localStart = WorldToLocal(hand.pos, Angle(), session.origin, session.originAngle)
+	localCenter = WorldToLocal(hand.pos + hand.ang:Forward()*forward, Angle(), session.origin, session.originAngle)
+	selected = nil
 	Update()
 	vrmod.MenuFeedback("click")
 	return true
@@ -180,7 +177,7 @@ end
 --cuts off what doesn't fit
 local fitted = {}
 local function Fit(text, width)
-	local id = width.." "..text
+	local id = height.." "..width.." "..text --the height decides the font
 	if not fitted[id] then
 		local short = text
 		while #short > 1 and surface.GetTextSize(short == text and text or short.."...") > width do
@@ -195,23 +192,23 @@ local function DrawItem(item, big)
 	local w, h = (columnWidth-0.2)/scale, (height-0.15)/scale
 	local x, y = item.x/scale, -item.y/scale
 	local ammo = ""
-	surface.SetFont("vrmod_menu_small")
+	local font = (big or h >= 40) and "vrmod_menu_text" or "vrmod_menu_small"
+	surface.SetFont(font)
 	if big then
 		ammo = isfunction(item.ammo) and item.ammo() or item.ammo or ""
-		surface.SetFont("vrmod_menu_text")
 		h = math.max(h, 60)
 		w = math.max(w, surface.GetTextSize(item.title)+62, 150)
 	end
 	local active = item.weapon and item.weapon == LocalPlayer():GetActiveWeapon()
 	draw.RoundedBox(8, x-w/2, y-h/2, w, h, big and colSelected or active and colActive or colTile)
-	local size = math.min(h-8, 40)
+	local size = math.min(h-8, big and 40 or 28)
 	if item.icon then
 		surface.SetDrawColor(255,255,255,255)
 		surface.SetMaterial(Icon(item.icon))
 		surface.DrawTexturedRect(x-w/2+6, y-size/2, size, size)
 	end
 	local left = item.icon and size+12 or 8
-	draw.SimpleText(big and item.title or Fit(item.title, w-left-4), big and "vrmod_menu_text" or "vrmod_menu_small", x-w/2+left, y - (ammo ~= "" and 11 or 0), colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	draw.SimpleText(big and item.title or Fit(item.title, w-left-4), font, x-w/2+left, y - (ammo ~= "" and 11 or 0), colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	if ammo ~= "" then
 		draw.SimpleText(ammo, "vrmod_menu_small", x-w/2+left, y+15, colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
@@ -220,25 +217,30 @@ end
 --after the hands and the weapon, like the quick menu
 hook.Add("PreDrawEffects","vrmod_weapon_slots",function()
 	if not columns or not session.active or EyePos() ~= session.view.origin then return end
-	local pos, ang = LocalToWorld(localCenter, localAng, session.origin, session.originAngle)
+	local pos, ang = Plane()
 	local tip = pos + ang:Forward()*tipX - ang:Right()*tipY
 	if hook.Run("VRMod_DrawWeaponSlots", columns, selected, pos, ang, tip) == true then return end
 	cam.IgnoreZ(true)
 	cam.Start3D2D(pos, ang, scale)
 		local first, last = columns[1].x/scale, columns[#columns].x/scale
+		local top, bottom = 0, 0
 		surface.SetDrawColor(colLine)
 		surface.DrawRect(first-60, -1, last-first+120, 2)
 		for k,v in ipairs(columns) do
-			draw.SimpleText(v.title, "vrmod_menu_text", v.x/scale, 0, k == column and colText or colDim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			draw.SimpleText(v.title, "vrmod_menu_text", v.x/scale, 0, selected and selected.x == v.x and colText or colDim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			for _,item in ipairs(v.items) do
+				top, bottom = math.min(top, -item.y/scale), math.max(bottom, -item.y/scale)
 				if item ~= selected then
 					DrawItem(item)
 				end
 			end
 		end
+		top, bottom = top - height/scale/2 - 10, bottom + height/scale/2
+		local side = columnWidth/scale/2
 		if selected then --in front of the others
 			DrawItem(selected, true)
 		end
+		ProtectedCall(function() hook.Run("VRMod_PostDrawWeaponSlots", columns, selected, first-side, top, last+side, bottom) end)
 		draw.RoundedBox(6, tipX/scale-6, -tipY/scale-6, 12, 12, colText)
 	cam.End3D2D()
 	cam.IgnoreZ(false)

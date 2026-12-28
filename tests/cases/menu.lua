@@ -230,20 +230,26 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 	local hand, start
 	local function press() env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) end
 	local function move(right, up) -- through the tracking of the test, relative to where the button was pressed
-		local yaw = env.Angle(0, s.tracking.hmd.ang.yaw, 0)
+		local middle = start + s.tracking.pose_righthand.ang:Forward() * 6 local yaw = env.Angle(0, (middle - s.tracking.hmd.pos):Angle().yaw, 0) -- as seen from the eyes
 		s.tracking.pose_righthand.pos = start + yaw:Right() * right + env.Vector(0, 0, up)
 		env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots()
 		local item = s.WeaponSlotsSelected() return item and item.title
 	end
 	press() ok(s.IsWeaponSlotsOpen(), "open") eq(move(0, 0), nil, "nothing at the start")
+	-- it faces the eyes, also when the head moves afterwards
+	do local plane env.EyePos = function() return s.view.origin end env.hook.Add("VRMod_DrawWeaponSlots", "f", function(_, _, pos, ang) plane = { pos, ang } return true end)
+		local head = s.tracking.hmd.pos for _, by in ipairs { env.Vector(), env.Vector(-9, 7, 5), env.Vector(4, -12, -8) } do
+			s.tracking.hmd.pos = head + by env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() local to = (s.tracking.hmd.pos - plane[1]):GetNormalized()
+			H.near(plane[2]:Up():Dot(to), 1, 1e-3, "faces the eyes") H.near(plane[2]:Forward().z, 0, 1e-3, "level") ok(plane[2]:Right().z <= 0, "not upside down") end
+		s.tracking.hmd.pos = head env.hook.Remove("VRMod_DrawWeaponSlots", "f") end
 	-- three columns, the empty slots are left out: a, c, e. The middle one is c
 	eq(move(0, 1.4), "c1") eq(move(0, -1.4), "c2") eq(move(0, 2.7), "c3") eq(move(0, 9), "c3", "further than the last one") eq(move(0, -9), "c2")
-	eq(move(-3, 1.4), "a1") eq(move(-3, -1.4), nil, "nothing below") eq(move(3, 1.4), "e1") eq(move(20, 1.4), "e1", "further than the last column")
+	eq(move(-3, 1.4), "a1") eq(move(-3, 0), "a1", "only sideways") eq(move(3, -0.2), "e1") eq(move(3, 1.4), "e1") eq(move(20, 1.4), "e1", "further than the last column")
 	env.VRUtilWeaponMenuClose() eq(taken[1], "e1") eq(s.IsWeaponSlotsOpen(), false)
 	press() move(0, 0) env.VRUtilWeaponMenuClose() eq(#taken, 1, "nothing at the height of the start")
 	press() move(0, 1.4) s.WeaponMenuCancel() eq(#taken, 1, "cancelled") eq(s.IsWeaponSlotsOpen(), false)
 	-- a small step back doesn't flicker
-	press() eq(move(0, 0.7), nil) eq(move(0, 1), "c1") eq(move(0, 0.5), "c1") eq(move(0, 0.2), nil) env.VRUtilWeaponMenuClose()
+	press() eq(move(0, 0.7), nil) eq(move(0, 1), "c1") eq(move(0, 0.8), "c1") eq(move(0, 0.4), nil) env.VRUtilWeaponMenuClose()
 	-- the trigger takes it and doesn't fire
 	env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) move(0, 1.4) s.menuFocus = false
 	local commands = {} local cc = meta.ConCommand meta.ConCommand = function(_, c) commands[#commands + 1] = c end
@@ -251,6 +257,15 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 	-- a fast gesture is not a tap, one without a weapon is
 	s.WeaponMenuButton(true) start = env.Vector(s.tracking.pose_righthand.pos) move(0, 1.4) s.WeaponMenuButton(false) w:step(20) eq(s.IsWeaponSlotsOpen(), false, "fast gesture") eq(#taken, 3) taken[3] = nil
 	s.WeaponMenuButton(true) s.WeaponMenuButton(false) w:step(20) eq(s.IsWeaponSlotsOpen(), true, "a tap keeps it open") s.WeaponMenuCancel()
+	-- it can be drawn from any side, with the row of health and ammo, and other things in it. What is wrong there doesn't break it
+	local drawn, box, errors = {}, nil, 0 local text, halt = env.draw.SimpleText, env.ErrorNoHalt env.draw.SimpleText = function(x) drawn[tostring(x)] = true end env.ErrorNoHalt = function() errors = errors + 1 end
+	env.hook.Add("VRMod_WeaponStatus", "t", function(status) status[#status + 1] = { title = "Money", value = function() return 77 end } status[#status + 1] = { title = "Hidden" } end)
+	env.hook.Add("VRMod_PostDrawWeaponSlots", "t", function(_, item, left, top, right, bottom) box = { item and item.title, left, top, right, bottom } end)
+	press() move(0, 1.4) env.EyePos = function() return s.view.origin end env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots()
+	ok(drawn.Health and drawn["100"] and drawn.Suit and drawn.Money and drawn["77"] and drawn.c1, "row") ok(not drawn.Hidden) eq(errors, 0) eq(box[1], "c1") ok(box[2] < 0 and box[3] < -100 and box[4] > 0 and box[5] > 50)
+	local own = 0 drawn = {} env.hook.Add("VRMod_DrawWeaponStatus", "t", function(status) own = #status return true end) env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() eq(own, 6) ok(not drawn.Health, "replaced") env.hook.Remove("VRMod_DrawWeaponStatus", "t")
+	env.RunConsoleCommand("vrmod_weapon_status", "0") w:step(2) drawn = {} env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() ok(not drawn.Health, "off") env.RunConsoleCommand("vrmod_weapon_status", "1") w:step(2)
+	s.WeaponMenuCancel() env.hook.Remove("VRMod_WeaponStatus", "t") env.hook.Remove("VRMod_PostDrawWeaponSlots", "t") env.draw.SimpleText, env.ErrorNoHalt = text, halt
 	-- hooks
 	env.hook.Add("VRMod_BuildWeaponSlots", "t", function(columns) columns[1].items = {} columns[2].items[1].title = "mine" end)
 	env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) eq(move(-20, 1.4), "mine", "an emptied column is gone") env.hook.Remove("VRMod_BuildWeaponSlots", "t")

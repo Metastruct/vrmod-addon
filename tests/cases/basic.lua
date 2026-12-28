@@ -78,6 +78,35 @@ test("join and exit: state, hooks and hook arguments in every realm", function(t
 	near(w.sv.env.vrmod.GetHMDPos(sp).z, 66, 0.1)
 end)
 
+test("empty hands: those of another addon are used, never a second pair, and they are not taken away", function(t)
+	local w = t:world() local a = H.players(w, "alice") local sp, env = w.sv:ent(a.ed), w.sv.env
+	local function mark() for _, r in ipairs { w.sv, a } do r:ent(a.ed):GetWeapon("none").EmptyHands = true end end
+	local function own() return sp:HasWeapon("weapon_vrmod_empty") end
+	sp:Give("weapon_pistol") sp:Give("none") mark() sp:SelectWeapon("weapon_pistol")
+	H.startVR(a) H.settle(w) local s = a.env.vrmod.state.session
+	eq(own(), false) eq(sp:GetActiveWeapon():GetClass(), "none") eq(a.env.vrmod.UsingEmptyHands(), true) eq(env.vrmod.UsingEmptyHands(sp), true) eq(s.viewModel, nil, "its model is not shown")
+	sp:SelectWeapon("weapon_pistol") H.settle(w) ok(s.viewModel ~= nil) eq(a.env.vrmod.UsingEmptyHands(), false)
+	eq(a.env.vrmod.GetEmptyHands():GetClass(), "none")
+	-- the fingers are free with them, a weapon holds them
+	local function bend(curl)
+		for i = 1, 5 do a.vr.input.skeleton_righthand.fingerCurls[i] = curl end H.settle(w)
+		local hp, ha = H.bone(a, a.ed, "rhand") local fp, fa = H.bone(a, a.ed, "rfinger")
+		return ({ a.env.WorldToLocal(fp, fa, hp, ha) })[2]
+	end
+	sp:SelectWeapon("none") H.settle(w) local open, closed = bend(0), bend(1) far(open, closed, 40, "fingers don't move")
+	sp:StripWeapon("none") sp:Give("weapon_vrmod_empty") sp:SelectWeapon("weapon_vrmod_empty") near(bend(0), open, 0.5, "as with the own hands") near(bend(1), closed, 0.5) sp:StripWeapon("weapon_vrmod_empty")
+	sp:Give("none") mark() sp:SelectWeapon("weapon_pistol") H.settle(w)
+	H.stopVR(a) H.settle(w) eq(sp:HasWeapon("none"), true, "stays after vr") eq(own(), false)
+	-- in the hand already when vr starts
+	sp:SelectWeapon("none") H.startVR(a) H.settle(w) eq(s.viewModel, nil) eq(own(), false)
+	-- they go and the own ones come, and the other way around
+	sp:StripWeapon("none") w:kill(a.ed) w:spawn(a.ed) H.settle(w) eq(own(), true, "own hands without others") sp:SelectWeapon("weapon_vrmod_empty")
+	local other = sp:Give("none") mark() env.hook.Run("WeaponEquip", other, sp) w:step(5) eq(own(), false, "only one pair") eq(sp:GetActiveWeapon():GetClass(), "none")
+	-- not marked: a weapon like any other. The hook decides over the mark
+	env.hook.Add("VRMod_IsEmptyHands", "t", function(weapon) if weapon:GetClass() == "none" then return false end end)
+	eq(env.vrmod.IsEmptyHands(other), false) env.hook.Remove("VRMod_IsEmptyHands", "t") eq(env.vrmod.IsEmptyHands(other), true) other.EmptyHands = nil eq(env.vrmod.IsEmptyHands(other), false)
+end)
+
 test("death and respawn: VR stops for viewers and resumes", function(t)
 	local w = t:world()
 	local a, b = H.players(w, "alice", "bob")

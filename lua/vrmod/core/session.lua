@@ -394,7 +394,7 @@ if CLIENT then
 	--hook VRMod_ViewHooks(names): add the names of your RenderScene hooks that only read the position and angles
 	local viewHookNames, viewHooks = {}, {}
 	local function FindViewHooks()
-		viewHookNames = { "webaudio2", "pac_webaudio2", "pac_webaudio_3d", "pac_eyeangles_eyepos" } --chatsounds and pac3
+		viewHookNames = { "webaudio2" } --chatsounds
 		ProtectedCall(function() hook.Run("VRMod_ViewHooks", viewHookNames) end)
 	end
 	local function RunViewHooks(pos, ang)

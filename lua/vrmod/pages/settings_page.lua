@@ -69,6 +69,7 @@ local icons = {
 	vrmod_keyboard = "keyboard",
 	vrmod_menu_doubletap = "arrow_refresh",
 	vrmod_weapon_slots = "gun",
+	vrmod_weapon_status = "heart",
 	vrmod_keypad = "calculator",
 	vrmod_voicebubble = "comments",
 	vrmod_fps_custom = "clock",
@@ -120,6 +121,7 @@ Toggle("vrmod_quickmenu", "Hold menu button: quick menu", "Menu")
 Toggle("vrmod_menu_doubletap", "Menu button twice: last weapon", "Menu")
 Toggle("vrmod_keyboard", "Keyboard for text fields", "Menu")
 Toggle("vrmod_weapon_slots", "Weapon menu in columns", "Menu")
+Toggle("vrmod_weapon_status", "Health and ammo in it", "Menu")
 Toggle("vrmod_keypad", "Number pad in the menu", "Menu")
 Toggle("vrmod_focushint", "Tell when clicks don't work", "Menu")
 
