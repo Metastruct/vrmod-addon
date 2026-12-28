@@ -2,11 +2,11 @@ if SERVER then return end
 
 --[[
 
-	The weapon menu as columns in front of the hand: one for every weapon slot that has something in it, side by side.
+	The weapon menu as columns around the hand: one for every weapon slot that has something in it, side by side.
 	The hand starts in the middle. Move it towards a weapon, the nearest one is chosen. Letting go of the button takes it,
 	letting go in the middle takes nothing.
 	The first weapon of a slot is one step up, the second one step down, the third two steps up and so on, so that the
-	first ones are always near. All of it keeps facing the eyes, so that the text can be read from anywhere.
+	first ones are always near. It turns with the hand like the quick menu, but always faces the eyes, so that the text can be read.
 
 	vrmod_weapon_slots 0 brings the old window back. To replace the whole menu use VRMod_WeaponMenuOpen, see weapon_select.lua
 
@@ -29,7 +29,6 @@ local session = vrmod.state.session
 
 local _, settings = vrmod.AddCallbackedConvar("vrmod_weapon_slots", nil, "1", nil, nil, nil, nil, tobool)
 
-local forward = 6 --it is drawn this far in front of the hand, which would cover it
 local rowHeight, tallest, widest = 2.2, 15, 24 --units, more than tallest up or down is pushed together, and columns get narrower
 local narrowColumn, wideColumn = 4.2, 5.6
 local gain = 1.5 --the point moves this much further than the hand
@@ -43,7 +42,8 @@ local colLine = Color(200,205,215,110)
 
 local columns, columnWidth, height
 local selected
-local localStart, localCenter --relative to the play space, so that it comes along when walking and turning
+local localMiddle --where the hand was, relative to the play space, so that it comes along when walking and turning
+local lastRight
 local tipX, tipY = 0, 0
 
 local function Ammo(weapon)
@@ -97,20 +97,32 @@ local function Build()
 	return list
 end
 
---the middle, and the angle of a plane there that faces the eyes: Forward() = right, Right() = down
+--the middle, and the angle of a plane there that faces the eyes: Forward() = right, Right() = down. It is rolled like the hand
 local function Plane()
-	local pos = LocalToWorld(localCenter, Angle(), session.origin, session.originAngle)
-	local view = (pos - session.tracking.hmd.pos):Angle()
-	return pos, Angle(0, view.yaw-90, 90-math.NormalizeAngle(view.pitch))
+	local pos = LocalToWorld(localMiddle, Angle(), session.origin, session.originAngle)
+	local normal = (session.tracking.hmd.pos - pos):GetNormalized()
+	local hand = session.tracking.pose_righthand.ang
+	local right = hand:Right()
+	if hand:Forward():Dot(normal) > 0.3 and right:Cross(normal):Dot(hand:Up()) > 0 then --it points at the eyes, all would be upside down
+		right = -right
+	end
+	right = right - normal*right:Dot(normal)
+	if right:Length() > 0.3 then --the hand points sideways otherwise, there it would spin
+		lastRight = right
+	else
+		right = lastRight - normal*lastRight:Dot(normal)
+	end
+	return pos, right:GetNormalized():AngleEx(normal)
 end
 
 local function Update()
-	local start = LocalToWorld(localStart, Angle(), session.origin, session.originAngle)
-	local _, ang = Plane()
-	local offset = session.tracking.pose_righthand.pos - start
+	local pos, ang = Plane()
+	local hand = session.tracking.pose_righthand
+	local offset = hand.pos - pos
 	tipX, tipY = offset:Dot(ang:Forward())*gain, -offset:Dot(ang:Right())*gain
-	if math.abs(offset.z*gain) > math.abs(tipY) then --seen from above up is away from the eyes, but straight up is up as well
-		tipY = offset.z*gain
+	local up = offset:Dot(hand.ang:Up())*gain
+	if math.abs(up) > math.abs(tipY) then --seen from above up is away from the eyes, but what is up for the hand is up as well
+		tipY = up
 	end
 	--the nearest one, but nothing around the middle
 	local item, itemDistance
@@ -143,8 +155,8 @@ function session.WeaponSlotsOpen()
 	local list = Build()
 	if #list == 0 then return false end
 	columns = list
-	localStart = WorldToLocal(hand.pos, Angle(), session.origin, session.originAngle)
-	localCenter = WorldToLocal(hand.pos + hand.ang:Forward()*forward, Angle(), session.origin, session.originAngle)
+	localMiddle = WorldToLocal(hand.pos, Angle(), session.origin, session.originAngle)
+	lastRight = Angle(0,hmd.ang.yaw,0):Right()
 	selected = nil
 	Update()
 	vrmod.MenuFeedback("click")

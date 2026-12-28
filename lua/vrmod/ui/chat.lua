@@ -81,7 +81,7 @@ local function Append(parts)
 		end
 	end
 	log:AppendText("\n")
-	log:GotoTextEnd()
+	log.toEndUntil = RealTime() + 0.3 --it can't scroll before the text has been laid out, when it is drawn
 end
 
 local function AddMessage(parts)
@@ -176,7 +176,13 @@ local function CreateWindow()
 	input:DockMargin(14,8,14,14)
 	input:SetCursor("beam")
 	input.OnMousePressed = OpenKeyboard
+	input:SetZPos(1)
 	function input:Paint(w, h)
+		--the last lines of the messages are drawn lower than their panel when it is not scrolled to the end
+		local clipping = DisableClipping(true)
+		surface.SetDrawColor(colors.back)
+		surface.DrawRect(0, -8, w, h+8)
+		DisableClipping(clipping)
 		draw.RoundedBox(8, 0, 0, w, h, colors.tile)
 		if text == "" then
 			draw.SimpleText("Type a message", "vrmod_menu_text", 14, h/2, colors.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -194,6 +200,14 @@ local function CreateWindow()
 	function log:PerformLayout()
 		self:SetFontInternal("vrmod_menu_text")
 		self:SetBGColor(colors.side)
+	end
+	function log:Think()
+		if self.toEndUntil then
+			self:GotoTextEnd()
+			if RealTime() > self.toEndUntil then
+				self.toEndUntil = nil
+			end
+		end
 	end
 	for _,parts in ipairs(chatLog) do
 		Append(parts)

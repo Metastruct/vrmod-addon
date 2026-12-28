@@ -103,6 +103,10 @@ local function anglesOf(m11, m12, m21, m22, m31, m32, m33)
 end
 
 function A:Forward() local a, _, _, _, b, _, _, _, c = fromPosAng(nil, self) return vec(a, b, c) end
+function V:AngleEx(up) -- forward is self, up as near as possible to the given one
+	local f = self:GetNormalized() local l = up:Cross(f):GetNormalized() local u = f:Cross(l)
+	return anglesOf(f.x, l.x, f.y, l.y, f.z, l.z, u.z)
+end
 function A:Right() local _, a, _, _, _, b, _, _, _, c = fromPosAng(nil, self) return vec(-a, -b, -c) end
 function A:Up() local _, _, a, _, _, _, b, _, _, _, c = fromPosAng(nil, self) return vec(a, b, c) end
 function A:Set(b) self.pitch, self.yaw, self.roll = b.pitch, b.yaw, b.roll end

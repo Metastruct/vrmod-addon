@@ -230,18 +230,25 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 	local hand, start
 	local function press() env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) end
 	local function move(right, up) -- through the tracking of the test, relative to where the button was pressed
-		local middle = start + s.tracking.pose_righthand.ang:Forward() * 6 local yaw = env.Angle(0, (middle - s.tracking.hmd.pos):Angle().yaw, 0) -- as seen from the eyes
-		s.tracking.pose_righthand.pos = start + yaw:Right() * right + env.Vector(0, 0, up)
+		local to = (start - s.tracking.hmd.pos):Angle() s.tracking.pose_righthand.ang = env.Angle(0, to.yaw, 0) -- the hand points away from the eyes
+		s.tracking.pose_righthand.pos = start + env.Angle(0, to.yaw, 0):Right() * right + env.Vector(0, 0, up)
 		env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots()
 		local item = s.WeaponSlotsSelected() return item and item.title
 	end
 	press() ok(s.IsWeaponSlotsOpen(), "open") eq(move(0, 0), nil, "nothing at the start")
 	-- it faces the eyes, also when the head moves afterwards
 	do local plane env.EyePos = function() return s.view.origin end env.hook.Add("VRMod_DrawWeaponSlots", "f", function(_, _, pos, ang) plane = { pos, ang } return true end)
-		local head = s.tracking.hmd.pos for _, by in ipairs { env.Vector(), env.Vector(-9, 7, 5), env.Vector(4, -12, -8) } do
+		local head = s.tracking.hmd.pos for _, by in ipairs { env.Vector(), env.Vector(-9, 7, 5), env.Vector(-6, -4, 4) } do
 			s.tracking.hmd.pos = head + by env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() local to = (s.tracking.hmd.pos - plane[1]):GetNormalized()
-			H.near(plane[2]:Up():Dot(to), 1, 1e-3, "faces the eyes") H.near(plane[2]:Forward().z, 0, 1e-3, "level") ok(plane[2]:Right().z <= 0, "not upside down") end
-		s.tracking.hmd.pos = head env.hook.Remove("VRMod_DrawWeaponSlots", "f") end
+			H.near(plane[2]:Up():Dot(to), 1, 1e-3, "faces the eyes") H.near(plane[1], start, 0.01, "around the hand") ok(plane[2]:Right().z < 0, "not upside down") end
+		s.tracking.hmd.pos = head
+		-- it turns with the hand, and "up" is up for the hand
+		local hand = s.tracking.pose_righthand local level = hand.ang local function draw() env.hook.GetTable().PreDrawEffects.vrmod_weapon_slots() return plane[2] end
+		H.near(draw():Forward():Dot(hand.ang:Right()), 1, 0.02, "right is right") local rolled = env.Angle(0, level.yaw, 60) hand.ang = rolled local flat = draw():Forward() ok(flat:Dot(rolled:Right()) > 0.5, "rolled") ok(flat.z < -0.15, "to the same side as the hand")
+		hand.pos = start + rolled:Up() * 1.4 env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots() eq(s.WeaponSlotsSelected().title, "c1", "up for the hand")
+		hand.ang = env.Angle(0, level.yaw + 180, 0) ok(draw():Right().z < -0.5, "pointing at the eyes")
+		hand.ang = env.Angle(0, level.yaw + 90, 0) local f = draw():Forward() ok(f.x == f.x and f:Length() > 0.99, "pointing sideways") hand.ang = level
+		env.hook.Remove("VRMod_DrawWeaponSlots", "f") end
 	-- three columns, the empty slots are left out: a, c, e. The middle one is c
 	eq(move(0, 1.4), "c1") eq(move(0, -1.4), "c2") eq(move(0, 2.7), "c3") eq(move(0, 9), "c3", "further than the last one") eq(move(0, -9), "c2")
 	eq(move(-3, 1.4), "a1") eq(move(-3, 0), "a1", "only sideways") eq(move(3, -0.2), "e1") eq(move(3, 1.4), "e1") eq(move(20, 1.4), "e1", "further than the last column")
@@ -257,6 +264,9 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 	-- a fast gesture is not a tap, one without a weapon is
 	s.WeaponMenuButton(true) start = env.Vector(s.tracking.pose_righthand.pos) move(0, 1.4) s.WeaponMenuButton(false) w:step(20) eq(s.IsWeaponSlotsOpen(), false, "fast gesture") eq(#taken, 3) taken[3] = nil
 	s.WeaponMenuButton(true) s.WeaponMenuButton(false) w:step(20) eq(s.IsWeaponSlotsOpen(), true, "a tap keeps it open") s.WeaponMenuCancel()
+	-- not while the hand holds something
+	do local prop = { IsValid = function() return true end } s.heldEntityRight = prop s.WeaponMenuButton(true) eq(s.IsWeaponSlotsOpen(), false, "holding") s.heldEntityRight = nil s.WeaponMenuButton(false) w:step(20) eq(s.IsWeaponSlotsOpen(), false) eq(env.timer.Exists("vrmod_weaponmenu_release"), false)
+		s.heldEntityLeft = prop s.WeaponMenuButton(true) eq(s.IsWeaponSlotsOpen(), true, "the other hand") s.WeaponMenuButton(false) w:step(20) s.WeaponMenuCancel() s.heldEntityLeft = nil end
 	-- it can be drawn from any side, with the row of health and ammo, and other things in it. What is wrong there doesn't break it
 	local drawn, box, errors = {}, nil, 0 local text, halt = env.draw.SimpleText, env.ErrorNoHalt env.draw.SimpleText = function(x) drawn[tostring(x)] = true end env.ErrorNoHalt = function() errors = errors + 1 end
 	env.hook.Add("VRMod_WeaponStatus", "t", function(status) status[#status + 1] = { title = "Money", value = function() return 77 end } status[#status + 1] = { title = "Hidden" } end)

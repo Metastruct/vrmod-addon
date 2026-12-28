@@ -33,6 +33,7 @@ surface.CreateFont( "vrmod_Verdana37", {
 	hook VRMod_WeaponMenuOpen()			return true if you show your own
 	hook VRMod_WeaponMenuClose(select)	the button was let go, only runs then. select is false if nothing should be chosen
 	hook VRMod_WeaponChosen(weapon)		return true to do something else than taking it in the hand
+	hook VRMod_WeaponButtonWhileHolding(ent)	the button does nothing while the hand holds something, return true if it should
 	Otherwise it is the one of weapon_slots.lua, or the window below with vrmod_weapon_slots 0.
 --]]
 
@@ -261,6 +262,8 @@ hook.Add("VRMod_Exit", "vrmod_weaponmenu", function(ply)
 	end
 end)
 
+local ignored = false
+
 function session.WeaponMenuButton(pressed)
 	if pressed then
 		if timer.Exists("vrmod_weaponmenu_release") then --flickered
@@ -268,6 +271,11 @@ function session.WeaponMenuButton(pressed)
 			releaseItem = nil
 			return
 		end
+		if not open and IsValid(session.heldEntityRight) and hook.Run("VRMod_WeaponButtonWhileHolding", session.heldEntityRight) ~= true then
+			ignored = true --holding on with the whole hand presses it too
+			return
+		end
+		ignored = false
 		closing = open --was left open by a tap
 		if closing then
 			VRUtilWeaponMenuClose()
@@ -277,6 +285,7 @@ function session.WeaponMenuButton(pressed)
 		end
 		return
 	end
+	if ignored then return end
 	--the hand is often faster than a tap: if it is on a weapon already, that is what is meant
 	local tapped = SysTime() - downTime < tapTime and not (style == "slots" and session.WeaponSlotsSelected())
 	releaseItem = open and not tapped and session.GetHoveredWeapon and session.GetHoveredWeapon() or nil
