@@ -347,10 +347,11 @@ test("fps limits: lifted in vr by the module, set back after it", { baseline = "
 	env.VRMOD_SetUnfocusedFpsLimit = function(n) local old = now.fps_max_nofocus now.fps_max_nofocus = n return old end
 	local function is(x, y, what) eq(now.fps_max, x, what) eq(now.fps_max_nofocus, y, what) end
 	local function saved() return env.file.Read("vrmod/vrmod_fps_limits.txt", "DATA") end
-	H.startVR(a) H.settle(w) is(0, 0, "no limit") ok(saved(), "kept for a crash")
-	env.RunConsoleCommand("vrmod_fps_limit", "120") w:step(2) is(120, 120, "changed in vr")
-	env.RunConsoleCommand("vrmod_fps_override", "0") w:step(2) is(150, 20, "switched off") eq(saved(), nil)
-	env.RunConsoleCommand("vrmod_fps_override", "1") w:step(2) is(120, 120, "and on")
+	H.startVR(a) H.settle(w) env.RunConsoleCommand("vrmod_fps_unfocused", "0") w:step(2) is(150, 20, "nothing is touched by default") eq(saved(), nil)
+	env.RunConsoleCommand("vrmod_fps_unfocused", "1") w:step(2) is(150, 0, "only without focus") ok(saved(), "kept for a crash")
+	env.RunConsoleCommand("vrmod_fps_limit", "120") w:step(2) is(150, 0, "not used yet")
+	env.RunConsoleCommand("vrmod_fps_custom", "1") w:step(2) is(120, 120, "changed in vr")
+	env.RunConsoleCommand("vrmod_fps_custom", "0") w:step(2) is(150, 0, "switched off") env.RunConsoleCommand("vrmod_fps_custom", "1") w:step(2)
 	H.stopVR(a) is(150, 20, "after vr") eq(saved(), nil)
 	H.startVR(a) H.settle(w) is(120, 120) env.hook.Run("ShutDown") is(150, 20, "leaving the server") ok(saved(), "stays, the game has saved its settings before this")
 end)

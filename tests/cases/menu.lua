@@ -784,3 +784,17 @@ test("menu: a grabbed menu turns with the hand and the stick, and stays level", 
 	input(false) eq(s.IsMenuGrabbed(), false) hand.ang = H.A(0, 0, 0) frame() ok(turned(last) < 0.01, "stays")
 	s.MenuClose() s.MenuOpen() ok(turned(last) < 0.1, "opens there again")
 end)
+
+test("performance page: has its settings, other addons add to it with a hook", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s = a.env, session(a)
+	local items = s.menuPageItems
+	ok(s.menuPages.performance) eq(items.vrmod_postprocess.page, "performance") eq(items.vrmod_desktopview.page, "performance") eq(items.vrmod_hud.page, "settings")
+	env.CreateConVar("my_effects", "1")
+	env.hook.Add("VRMod_PerformanceMenu", "t", function(menu)
+		menu.Toggle("my_effects", "Effects", "Mine") menu.Slider("my_distance", "Distance", "Mine", 0, 10, 1) menu.Item("my_clear", { title = "Clear", group = "Mine", func = function() end })
+	end)
+	for _ = 1, 2 do s.MenuOpen("performance") eq(items.my_effects.page, "performance") eq(items.my_effects.state(), true) eq(items.my_distance.slider.max, 10) eq(items.my_clear.group, "Mine") s.MenuClose() end
+	env.hook.Remove("VRMod_PerformanceMenu", "t") s.MenuOpen() eq(items.my_effects, nil) eq(items.my_clear, nil) ok(items.vrmod_postprocess) s.MenuClose()
+end)

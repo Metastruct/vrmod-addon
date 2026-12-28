@@ -1,6 +1,17 @@
 if SERVER then return end
 
 --The settings of vrmod in the vr menu. Settings of other addons (hook VRMod_Menu) are in the settings window.
+--What makes the game faster or slower has a page of its own. Other addons can add to that:
+--
+--	hook VRMod_PerformanceMenu(menu)	runs every time the menu opens
+--
+--		hook.Add("VRMod_PerformanceMenu", "my_addon", function(menu)
+--			menu.Toggle("my_effects", "Effects", "My addon")					--convar, title, heading
+--			menu.Slider("my_distance", "Distance", "My addon", 0, 5000, 100)	--and min, max, step
+--			menu.Item("my_addon_clear", { title = "Clear decals", group = "My addon", func = function() end })
+--		end)
+--
+--	Item takes everything that vrmod.AddMenuItem does, see ui/menu_api.lua.
 
 local session = vrmod.state.session
 local convars = vrmod.GetConvars()
@@ -56,12 +67,16 @@ local icons = {
 	vrmod_keyboard = "keyboard",
 	vrmod_menu_doubletap = "arrow_refresh",
 	vrmod_voicebubble = "comments",
+	vrmod_fps_custom = "clock",
+	vrmod_fps_limit = "time",
+	vrmod_fps_unfocused = "application_go",
 	vrmod_teleport_others = "group",
 }
 
 local order = 10
+local page = "settings"
 local function Add(id, item)
-	item.page = "settings"
+	item.page = page
 	item.icon = item.icon or "icon16/"..(icons[id] or string.StartsWith(id, "vrmod_controlleroffset_") and "arrow_inout" or "wrench")..".png"
 	item.order = order
 	order = order + 1
@@ -124,11 +139,8 @@ Toggle("vrmod_hud", "HUD", "View")
 Slider("vrmod_hudscale", "HUD size", "View", 0.01, 0.1, 0.005)
 Slider("vrmod_huddistance", "HUD distance", "View", 20, 150, 5)
 Slider("vrmod_hudcurve", "HUD curve", "View", 5, 120, 5)
-Toggle("vrmod_fps_override", "Own frame rate limit in VR", "View")
-Slider("vrmod_fps_limit", "Limit, 0 is none", "View", 0, 300, 10)
 Toggle("vrmod_voicebubble", "Own speech bubble", "View")
 Toggle("vrmod_teleport_others", "Teleport beams of others", "View")
-Toggle("vrmod_postprocess", "Post processing", "View")
 Choice("vrmod_flashlight_attachment", "Flashlight", "View", 0, { "right hand", "left hand", "head" })
 
 Toggle("vrmod_hand_kills", "Kill feed", "Above the right hand")
@@ -143,7 +155,6 @@ Slider("vrmod_hand_chat_size", "Size", "Above the left hand", 0.5, 2, 0.1)
 Slider("vrmod_hand_chat_dim", "Visibility when not looking", "Above the left hand", 0, 1, 0.1)
 
 Toggle("vrmod_mirror_follow", "Moves with me", "Mirror")
-Toggle("vrmod_mirror_world", "Shows everything (slow)", "Mirror")
 Slider("vrmod_mirror_size", "Size", "Mirror", 15, 120, 1)
 
 Toggle("vrmod_hack_spawn_toolgun", "Spawn menu: place with tool gun", "Hacks")
@@ -165,10 +176,6 @@ Toggle("vrmod_floatinghands", "Floating hands", restart)
 Toggle("vrmod_useworldmodels", "Weapon world models", restart)
 Toggle("vrmod_laserpointer", "Laser pointer", restart)
 Toggle("vrmod_althead", "Alternative head method", restart)
-if VRMOD_SetThreadedFrames then
-	Toggle("vrmod_multicore", "Multicore rendering", restart)
-end
-Choice("vrmod_desktopview", "Desktop", restart, 1, { "nothing", "left eye", "right eye" })
 if VRMOD_SetApplicationKey then
 	Toggle("vrmod_own_app", "Own SteamVR bindings", restart)
 end
@@ -193,3 +200,49 @@ Add("vrmod_reset", { group = "More", keepOpen = true, icon = "icon16/arrow_undo.
 		end)
 	end,
 })
+
+--the performance page
+
+page = "performance"
+vrmod.AddMenuPage(page, { title = "Performance", icon = "icon16/lightning.png", order = 850 })
+
+if VRMOD_SetFpsLimit then
+	Toggle("vrmod_fps_custom", "Own limit in VR", "Frame rate, the game's own limits come back after VR")
+	Slider("vrmod_fps_limit", "Limit, 0 is none", "Frame rate, the game's own limits come back after VR", 0, 300, 10)
+end
+if VRMOD_SetUnfocusedFpsLimit then
+	Toggle("vrmod_fps_unfocused", "No limit without focus", "Frame rate, the game's own limits come back after VR")
+end
+
+Toggle("vrmod_postprocess", "Post processing", "Picture, off is faster")
+Toggle("vrmod_mirror_world", "Mirror shows everything", "Picture, off is faster")
+
+Add("vrmod_restart_performance", { title = "Restart VR now", icon = "icon16/arrow_refresh.png", group = restart, func = function()
+	session.menuPageItems.vrmod_restart.func()
+end })
+if VRMOD_SetThreadedFrames then
+	Toggle("vrmod_multicore", "Multicore rendering", restart)
+end
+Choice("vrmod_desktopview", "Desktop", restart, 1, { "nothing", "left eye", "right eye" })
+
+--items of other addons, made again every time so that those of a removed hook disappear
+local added = {}
+hook.Add("VRMod_BuildMenu","vrmod_performance",function()
+	for id in pairs(added) do
+		vrmod.RemoveMenuItem(id)
+	end
+	added = {}
+	local firstOrder = order
+	page = "performance"
+	local function Adder(func)
+		return function(id, ...)
+			assert(added[id] or not session.menuPageItems[id], "VRMod_PerformanceMenu: "..tostring(id).." is there already")
+			added[id] = true
+			func(id, ...)
+		end
+	end
+	ProtectedCall(function()
+		hook.Run("VRMod_PerformanceMenu", { Toggle = Adder(Toggle), Slider = Adder(Slider), Item = Adder(Add) })
+	end)
+	order = firstOrder
+end)

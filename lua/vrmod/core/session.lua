@@ -250,57 +250,63 @@ if CLIENT then
 	
 	--The game window is usually not focused in vr. The game then limits itself to 20 fps (fps_max_nofocus,
 	--engine_no_focus_sleep in older versions), and to 150 otherwise (fps_max). Addons may not change that, so the module
-	--has to. Both get the value of vrmod_fps_limit (0 is no limit) until vr ends, vrmod_fps_override 0 leaves them alone.
+	--has to, and only until vr ends:
+	--	vrmod_fps_custom		both get the value of vrmod_fps_limit, 0 is no limit. Off by default
+	--	vrmod_fps_unfocused		no limit without focus. On by default only on linux, where it has always been like that
 	--The game saves these settings, and when it quits it does so before lua can set them back. So the old values are also
 	--in a file, which stays there if the game quits or crashes in vr, and the next start sets them back.
 	local fpsFile = "vrmod/vrmod_fps_limits.txt"
 	local fpsSetters = { fps_max_nofocus = "VRMOD_SetUnfocusedFpsLimit", fps_max = "VRMOD_SetFpsLimit" }
-	local oldFpsLimits = {}
-	local function setFpsLimits(limit)
-		for name,setter in pairs(fpsSetters) do
-			local old = _G[setter] and _G[setter](limit)
-			if old and not oldFpsLimits[name] then
-				oldFpsLimits[name] = old
+	local fpsLimits = {} --[name] = { old, limit }, only of those that are changed now
+	local shuttingDown = false
+	local function setFpsLimit(name, limit) --nil: back to what it was
+		local setter, changed = _G[fpsSetters[name]], fpsLimits[name]
+		if not setter then return end
+		if limit then
+			local old = setter(limit)
+			if old then
+				fpsLimits[name] = { old = changed and changed.old or old, limit = limit }
 			end
-		end
-		if next(oldFpsLimits) then
-			file.Write(fpsFile, util.TableToJSON({ limit = limit, old = oldFpsLimits }))
+		elseif changed then
+			setter(changed.old)
+			fpsLimits[name] = nil
 		end
 	end
-	local shuttingDown = false
-	local function restoreFpsLimits()
-		for name,old in pairs(oldFpsLimits) do
-			if _G[fpsSetters[name]] then
-				_G[fpsSetters[name]](old)
-			end
-		end
-		oldFpsLimits = {}
-		if not shuttingDown then
+	local function saveFpsLimits()
+		if next(fpsLimits) then
+			file.Write(fpsFile, util.TableToJSON(fpsLimits))
+		elseif not shuttingDown and file.Exists(fpsFile, "DATA") then
 			file.Delete(fpsFile)
 		end
+	end
+	local function restoreFpsLimits()
+		for name in pairs(fpsSetters) do
+			setFpsLimit(name, nil)
+		end
+		saveFpsLimits()
 	end
 	if moduleLoaded and file.Exists(fpsFile, "DATA") then
 		local saved = util.JSONToTable(file.Read(fpsFile, "DATA") or "") or {}
 		for name in pairs(fpsSetters) do
-			local cv, old = GetConVar(name), istable(saved.old) and tonumber(saved.old[name])
-			if cv and old and cv:GetFloat() == tonumber(saved.limit) then --otherwise it is back already, or the player has changed it
-				oldFpsLimits[name] = old
+			local cv, data = GetConVar(name), saved[name]
+			if cv and istable(data) and isnumber(data.old) and cv:GetFloat() == data.limit then --otherwise it is back already, or the player has changed it
+				fpsLimits[name] = data
 			end
 		end
 		restoreFpsLimits()
 	end
 	local function applyFpsLimits()
-		if convars.vrmod_fps_override:GetBool() then
-			setFpsLimits(math.max(convars.vrmod_fps_limit:GetInt(), 0))
-		elseif next(oldFpsLimits) then
-			restoreFpsLimits()
-		end
+		local custom = convars.vrmod_fps_custom:GetBool() and math.max(convars.vrmod_fps_limit:GetInt(), 0) or nil
+		setFpsLimit("fps_max", custom)
+		setFpsLimit("fps_max_nofocus", custom or convars.vrmod_fps_unfocused:GetBool() and 0 or nil)
+		saveFpsLimits()
 	end
 	local function fpsSettingChanged()
 		if session.active then applyFpsLimits() end
 	end
-	vrmod.AddCallbackedConvar("vrmod_fps_override", nil, "1", nil, nil, nil, nil, nil, fpsSettingChanged)
+	vrmod.AddCallbackedConvar("vrmod_fps_custom", nil, "0", nil, nil, nil, nil, nil, fpsSettingChanged)
 	vrmod.AddCallbackedConvar("vrmod_fps_limit", nil, "0", nil, nil, 0, 500, nil, fpsSettingChanged)
+	vrmod.AddCallbackedConvar("vrmod_fps_unfocused", nil, system.IsLinux() and "1" or "0", nil, nil, nil, nil, nil, fpsSettingChanged)
 	
 	local function liftFpsLimits()
 		applyFpsLimits()
@@ -318,6 +324,7 @@ if CLIENT then
 			end
 		end
 	end
+	
 	local function pow2ceil(x)
 		return math.pow(2, math.ceil(math.log(x,2)))
 	end
@@ -730,7 +737,7 @@ if CLIENT then
 		if not session.active then return end
 		
 		restoreConvarOverrides()
-		if next(oldFpsLimits) then restoreFpsLimits() end
+		restoreFpsLimits()
 		
 		VRUtilMenuClose()
 		
