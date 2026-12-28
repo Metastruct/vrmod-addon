@@ -352,4 +352,5 @@ test("fps limits: lifted in vr by the module, set back after it", { baseline = "
 	env.RunConsoleCommand("vrmod_fps_override", "0") w:step(2) is(150, 20, "switched off") eq(saved(), nil)
 	env.RunConsoleCommand("vrmod_fps_override", "1") w:step(2) is(120, 120, "and on")
 	H.stopVR(a) is(150, 20, "after vr") eq(saved(), nil)
+	H.startVR(a) H.settle(w) is(120, 120) env.hook.Run("ShutDown") is(150, 20, "leaving the server") ok(saved(), "stays, the game has saved its settings before this")
 end)

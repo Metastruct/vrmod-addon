@@ -251,7 +251,8 @@ if CLIENT then
 	--The game window is usually not focused in vr. The game then limits itself to 20 fps (fps_max_nofocus,
 	--engine_no_focus_sleep in older versions), and to 150 otherwise (fps_max). Addons may not change that, so the module
 	--has to. Both get the value of vrmod_fps_limit (0 is no limit) until vr ends, vrmod_fps_override 0 leaves them alone.
-	--The game saves these settings, so the old values are also in a file, in case it crashes or quits in vr.
+	--The game saves these settings, and when it quits it does so before lua can set them back. So the old values are also
+	--in a file, which stays there if the game quits or crashes in vr, and the next start sets them back.
 	local fpsFile = "vrmod/vrmod_fps_limits.txt"
 	local fpsSetters = { fps_max_nofocus = "VRMOD_SetUnfocusedFpsLimit", fps_max = "VRMOD_SetFpsLimit" }
 	local oldFpsLimits = {}
@@ -263,9 +264,10 @@ if CLIENT then
 			end
 		end
 		if next(oldFpsLimits) then
-			file.Write(fpsFile, util.TableToJSON(oldFpsLimits))
+			file.Write(fpsFile, util.TableToJSON({ limit = limit, old = oldFpsLimits }))
 		end
 	end
+	local shuttingDown = false
 	local function restoreFpsLimits()
 		for name,old in pairs(oldFpsLimits) do
 			if _G[fpsSetters[name]] then
@@ -273,12 +275,16 @@ if CLIENT then
 			end
 		end
 		oldFpsLimits = {}
-		file.Delete(fpsFile)
+		if not shuttingDown then
+			file.Delete(fpsFile)
+		end
 	end
 	if moduleLoaded and file.Exists(fpsFile, "DATA") then
-		for name,old in pairs(util.JSONToTable(file.Read(fpsFile, "DATA") or "") or {}) do
-			if fpsSetters[name] and tonumber(old) then
-				oldFpsLimits[name] = tonumber(old)
+		local saved = util.JSONToTable(file.Read(fpsFile, "DATA") or "") or {}
+		for name in pairs(fpsSetters) do
+			local cv, old = GetConVar(name), istable(saved.old) and tonumber(saved.old[name])
+			if cv and old and cv:GetFloat() == tonumber(saved.limit) then --otherwise it is back already, or the player has changed it
+				oldFpsLimits[name] = old
 			end
 		end
 		restoreFpsLimits()
@@ -771,6 +777,7 @@ if CLIENT then
 	end
 	
 	hook.Add("ShutDown","vrutil_hook_shutdown",function()
+		shuttingDown = true
 		if IsValid(LocalPlayer()) and players[LocalPlayer()] then
 			VRUtilClientExit()
 		end
