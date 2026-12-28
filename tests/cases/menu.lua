@@ -466,6 +466,25 @@ test("right hand: kill feed, notices and tooltips, settings, and hooks that repl
 	H.stopVR(a) env.hook.Run("PostDrawTranslucentRenderables", false, false)
 end)
 
+test("right hand: kills of a kill feed that doesn't run the hook, each one once", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	local env, called, got = a.env, {}, {}
+	local function own(name) return function(gm, attacker, _, _, victim, _, extra) called[#called + 1] = name .. " " .. victim .. " " .. tostring(extra) return name end end
+	local first = own("first") env.GAMEMODE.AddDeathNotice = first
+	H.startVR(a) H.settle(w)
+	env.hook.Add("VRMod_HandInfo", "t", function(e) if e.kind == "kill" then got[#got + 1] = e end end)
+	local gm, extra = env.GAMEMODE, { victim = 1 }
+	eq(gm:AddDeathNotice("alice", 1, "wow", "bob", 1, extra), "first", "the own one still works") eq(#got, 1) eq(got[1].victim, "bob") eq(got[1].extra, extra) eq(called[1], "first bob " .. tostring(extra))
+	env.hook.Run("AddDeathNotice", "alice", 1, "wow", "carl", 1, 0) eq(#got, 2, "through the hook: once") eq(called[2], "first carl 0")
+	env.hook.Add("AddDeathNotice", "stop", function() return true end) env.hook.Run("AddDeathNotice", "alice", 1, "wow", "dora", 1, 0) env.hook.Remove("AddDeathNotice", "stop") w:step(1)
+	local n = #got gm:AddDeathNotice("alice", 1, "wow", "dora", 1) eq(#got, n + 1, "again in another frame")
+	-- replaced later, and wrapped by somebody else
+	gm.AddDeathNotice = own("second") w:step(2) n = #got eq(gm:AddDeathNotice(nil, 0, "suicide", "eve", 1), "second") eq(#got, n + 1) eq(got[#got].attacker, nil)
+	local inner = gm.AddDeathNotice local outer = function(...) return inner(...) end gm.AddDeathNotice = outer w:step(2) n = #got eq(gm:AddDeathNotice("x", 1, "wow", "fay", 1), "second") eq(#got, n + 1, "wrapped twice: once")
+	env.RunConsoleCommand("vrmod_hand_kills", "0") w:step(2) gm:AddDeathNotice("x", 1, "wow", "gus", 1) eq(#got, n + 1, "turned off") env.RunConsoleCommand("vrmod_hand_kills", "1") w:step(2)
+	H.stopVR(a) w:step(2) eq(gm.AddDeathNotice, outer, "set back") n = #got eq(gm:AddDeathNotice("x", 1, "wow", "hal", 1), "second") eq(#got, n)
+end)
+
 test("right hand: progress notices stay until done, and hooks can follow them", new, function(t)
 	local w = t:world() local a = H.players(w, "alice")
 	a.env.RunConsoleCommand("vrmod_hand_notices", "0") H.startVR(a) H.settle(w) a.env.RunConsoleCommand("vrmod_hand_notices", "1") w:step(1)

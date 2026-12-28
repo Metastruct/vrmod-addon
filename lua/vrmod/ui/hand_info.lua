@@ -9,7 +9,8 @@ if SERVER then return end
 
 	hook VRMod_HandInfo(entry)		before something is added, return true to keep it out (and show it yourself).
 									entry.kind is one of
-										"kill"		attacker, attackerColor (nil if there is none), icon, victim, victimColor
+										"kill"		attacker, attackerColor (nil if there is none), icon, victim, victimColor, extra (the
+													last argument of AddDeathNotice: flags, or what the kill feed of a server puts there)
 										"notice"	text, type (NOTIFY_ value), progress (0 to 1 or nil), id (nil without progress).
 													Progress changes text and progress in the same table, done is set at the end
 										"tip"		text (what the hand points at, runs every frame while it does)
@@ -78,15 +79,54 @@ local function TeamColor(id)
 	return id == -1 and colEnemy or id == -2 and colFriend or team.GetColor(id)
 end
 
-hook.Add("AddDeathNotice","vrmod_hand",function(attacker, team1, inflictor, victim, team2)
+local function AddKill(attacker, team1, inflictor, victim, team2, extra)
 	if not settings.vrmod_hand_kills or not victim then return end
 	local time = GetConVar("hud_deathnotice_time")
 	if inflictor == "suicide" then attacker = nil end
 	vrmod.AddHandInfo({
 		kind = "kill", icon = inflictor, length = time and time:GetFloat() or 6,
 		attacker = Name(attacker), attackerColor = attacker and TeamColor(team1), victim = Name(victim), victimColor = TeamColor(team2),
+		extra = extra,
 	})
+end
+
+--Kill feeds of gamemodes and servers often call GAMEMODE:AddDeathNotice themselves, then the hook doesn't run. So both are
+--watched, and what came through the hook isn't added again when the function is called for it.
+local hooked --the last one of the hook
+hook.Add("AddDeathNotice","vrmod_hand",function(attacker, team1, inflictor, victim, team2, extra)
+	if not session.active then return end
+	hooked = { frame = FrameNumber(), attacker = attacker, inflictor = inflictor, victim = victim }
+	AddKill(attacker, team1, inflictor, victim, team2, extra)
 end)
+
+local function RestoreDeathNotice()
+	local wrapped = session.deathNotice
+	if wrapped and GAMEMODE and GAMEMODE.AddDeathNotice == wrapped.replacement then
+		GAMEMODE.AddDeathNotice = wrapped.original
+	end
+	session.deathNotice = nil
+end
+RestoreDeathNotice() --if this file is reloaded
+
+--runs every frame: a server can put its own function there at any time
+local function WrapDeathNotice()
+	local original = GAMEMODE and GAMEMODE.AddDeathNotice
+	local wrapped = session.deathNotice
+	if not original or wrapped and wrapped.replacement == original then return end
+	wrapped = { original = original }
+	wrapped.replacement = function(gm, attacker, team1, inflictor, victim, team2, extra, ...)
+		if session.deathNotice == wrapped and session.active then --not if somebody wrapped this one and it was wrapped again
+			local last = hooked
+			hooked = nil
+			if not last or last.frame ~= FrameNumber() or last.attacker ~= attacker or last.inflictor ~= inflictor or last.victim ~= victim then
+				ProtectedCall(function() AddKill(attacker, team1, inflictor, victim, team2, extra) end) --an error must not take the kill feed away
+			end
+		end
+		return original(gm, attacker, team1, inflictor, victim, team2, extra, ...)
+	end
+	session.deathNotice = wrapped
+	GAMEMODE.AddDeathNotice = wrapped.replacement
+end
 
 --notification.AddLegacy(text, type, length), and AddProgress(id, text, fraction) with Kill(id)
 local progress = {}
@@ -245,6 +285,7 @@ end
 local drawPos, drawAng, drawTip
 hook.Add("VRMod_PreRender","vrmod_hand",function()
 	drawPos = nil
+	WrapDeathNotice()
 	local hand, hmd = session.tracking.pose_righthand, session.tracking.hmd
 	if not hand or not hmd or session.menuFocus or session.IsQuickMenuOpen() then return end
 	local now = RealTime()
@@ -279,4 +320,5 @@ end)
 hook.Add("VRMod_Exit","vrmod_hand",function(ply)
 	if ply ~= LocalPlayer() then return end
 	entries, progress, tip, drawPos = {}, {}, nil, nil
+	RestoreDeathNotice()
 end)
