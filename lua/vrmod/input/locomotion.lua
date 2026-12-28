@@ -4,6 +4,8 @@ if SERVER then return end
 
 
 local convars, convarValues = vrmod.AddCallbackedConvar("vrmod_controlleroriented", "controllerOriented", "0", nil, nil, nil, nil, tobool)
+--0: noclip flies where the head looks, 1: where the left hand points, 2: where the weapon points, like in older versions
+vrmod.AddCallbackedConvar("vrmod_noclip_direction", "noclipDirection", "0", nil, nil, 0, 2, tonumber)
 vrmod.AddCallbackedConvar("vrmod_smoothturn", "smoothTurn", "0", nil, nil, nil, nil, tobool)
 vrmod.AddCallbackedConvar("vrmod_smoothturnrate", "smoothTurnRate", "180", nil, nil, nil, nil, tonumber)
 vrmod.AddCallbackedConvar("vrmod_crouchthreshold", "crouchThreshold", "40", nil, nil, nil, nil, tonumber)
@@ -35,6 +37,15 @@ local function StickSpeed(ply, t, sprint, slow)
 end
 
 local zeroVec, zeroAng = Vector(), Angle()
+
+--Noclip moves relative to the view angles, and those have to stay on the weapon. The forward, side and up movement
+--that add up to vec for these view angles.
+local function NoclipMove(vec, viewAngles)
+	local yaw = Angle(0, viewAngles.yaw, 0)
+	local pitch = math.rad(viewAngles.pitch)
+	local forward = vec:Dot(yaw:Forward())/math.max(math.cos(pitch), 0.05) --straight up or down there is no forward
+	return forward, vec:Dot(yaw:Right()), vec.z + math.sin(pitch)*forward
+end
 local upVec = Vector(0,0,1)
 
 local function start()
@@ -116,12 +127,27 @@ local function start()
 		local stick = session.IsPhysgunRotating() and zeroVec or session.input.vector2_walkdirection
 		--noclip behaviour
 		if moveType == MOVETYPE_NOCLIP then
-			cmd:SetForwardMove( math.abs(stick.y) > 0.5 and stick.y or 0 )
-			cmd:SetSideMove( math.abs(stick.x) > 0.5 and stick.x or 0 )
 			originVelocity = ply:GetVelocity()
-			if convarValues.analogWalk and StickAmount(stick) > walkUntil then
-				cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_SPEED))
+			--the game takes the walking or running speed as full speed here, and flies faster than that
+			local speed, x, y
+			local distance = math.sqrt(stick.x*stick.x + stick.y*stick.y)
+			if convarValues.analogWalk then
+				speed = StickSpeed(ply, StickAmount(stick), session.input.boolean_sprint, session.input.boolean_slowwalk)
+				x, y = distance > 0 and stick.x/distance or 0, distance > 0 and stick.y/distance or 0
+				if speed > ply:GetWalkSpeed() then
+					cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_SPEED))
+				end
+			else
+				speed = ply:GetMaxSpeed()
+				x, y = math.abs(stick.x) > 0.5 and stick.x or 0, math.abs(stick.y) > 0.5 and stick.y or 0
 			end
+			local direction = convarValues.noclipDirection
+			local ang = direction == 1 and session.tracking.pose_lefthand.ang or direction == 2 and viewAngles or session.tracking.hmd.ang
+			ang = Angle(ang.pitch, ang.yaw, 0)
+			local forward, side, up = NoclipMove((ang:Forward()*y + ang:Right()*x)*speed, viewAngles)
+			cmd:SetForwardMove(forward)
+			cmd:SetSideMove(side)
+			cmd:SetUpMove(up)
 			return
 		end
 		--

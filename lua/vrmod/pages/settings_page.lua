@@ -33,6 +33,7 @@ local icons = {
 	vrmod_analogwalk = "joystick",
 	vrmod_smoothturn = "arrow_rotate_clockwise",
 	vrmod_controlleroriented = "arrow_right",
+	vrmod_noclip_direction = "arrow_out",
 	vrmod_climbing = "arrow_up",
 	vrmod_doors = "door",
 	vrmod_smoothturnrate = "time",
@@ -117,14 +118,6 @@ Toggle("vrmod_menu_doubletap", "Menu button twice: last weapon", "Menu")
 Toggle("vrmod_keyboard", "Keyboard for text fields", "Menu")
 Toggle("vrmod_focushint", "Tell when clicks don't work", "Menu")
 
-Toggle("vrmod_analogwalk", "Stick sets speed up to running", "Movement")
-Toggle("vrmod_smoothturn", "Smooth turning", "Movement")
-Toggle("vrmod_controlleroriented", "Walk where the hand points", "Movement")
-Toggle("vrmod_climbing", "Climbing", "Movement")
-Toggle("vrmod_doors", "Door mechanics", "Movement")
-Slider("vrmod_smoothturnrate", "Turning speed", "Movement", 30, 360, 10)
-Slider("vrmod_crouchthreshold", "Crouch below this height", "Movement", 10, 70, 1)
-
 Slider("vrmod_pickup_reach", "Reach, in units", "Grabbing", 0, 20, 1)
 Toggle("vrmod_pickup_hold", "Hold until the hand opens", "Grabbing")
 Toggle("vrmod_pickup_hint", "Vibrate when in reach", "Grabbing")
@@ -200,6 +193,23 @@ Add("vrmod_reset", { group = "More", keepOpen = true, icon = "icon16/arrow_undo.
 		end)
 	end,
 })
+
+--the movement page
+
+page = "movement"
+vrmod.AddMenuPage(page, { title = "Movement", icon = "icon16/arrow_out.png", order = 810 })
+
+Toggle("vrmod_controlleroriented", "Walk where the hand points", "Direction")
+Choice("vrmod_noclip_direction", "Noclip", "Direction", 0, { "head", "left hand", "weapon" })
+
+Toggle("vrmod_analogwalk", "Stick sets speed up to running", "Walking")
+Slider("vrmod_crouchthreshold", "Crouch below this height", "Walking", 10, 70, 1)
+
+Toggle("vrmod_smoothturn", "Smooth turning", "Turning")
+Slider("vrmod_smoothturnrate", "Turning speed", "Turning", 30, 360, 10)
+
+Toggle("vrmod_climbing", "Climbing", "With the hands")
+Toggle("vrmod_doors", "Door mechanics", "With the hands")
 
 --the performance page
 

@@ -24,7 +24,13 @@ local function Choices()
 		},
 		microphone = { title = "Microphone", icon = "icon16/sound.png", order = 20,
 			state = vrmod.IsMicrophoneOn,
-			func = function() vrmod.SetMicrophone(not vrmod.IsMicrophoneOn()) end,
+			func = function()
+				if session.IsMicrophoneNoticeOpen() then --choosing it two times fast is not possible
+					session.AskForMicrophone()
+				else
+					vrmod.SetMicrophone(not vrmod.IsMicrophoneOn())
+				end
+			end,
 		},
 		chat = { title = "Chat", icon = "icon16/comments.png", order = 30, func = function() vrmod.OpenChat() end },
 		mainmenu = { title = "Main menu", icon = "icon16/house.png", order = 40, func = function() session.MenuOpen("home") end },

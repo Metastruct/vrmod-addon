@@ -85,6 +85,7 @@ function session.MicrophoneButton(pressed)
 	if timer.Exists("vrmod_scoreboard") then --let go before the scoreboard was shown
 		if lastTap and RealTime()-lastTap < doubleTime then
 			lastTap = nil
+			session.CloseMicrophoneNotice() --it was for the chat
 			if vrmod.IsMicrophoneOn() ~= microphoneBefore then
 				vrmod.SetMicrophone(microphoneBefore)
 			end
@@ -95,6 +96,9 @@ function session.MicrophoneButton(pressed)
 					vrmod.OpenChat()
 				end
 			end
+		elseif session.IsMicrophoneNoticeOpen() then --two fast presses answer the notice now, not the chat
+			lastTap = nil
+			vrmod.SetMicrophone(true)
 		else
 			lastTap, microphoneBefore = RealTime(), vrmod.IsMicrophoneOn()
 			vrmod.SetMicrophone(not microphoneBefore)

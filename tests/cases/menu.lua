@@ -99,7 +99,7 @@ test("walking: the stick goes gradually from standing to running, also a worn on
 	local function speed(x, y, held)
 		local b, f, r = held or 0, 0, 0
 		s.input.vector2_walkdirection = env.Vector(x, y, 0)
-		move({ GetButtons = function() return b end, SetButtons = function(_, n) b = n end, SetForwardMove = function(_, n) f = n end, SetSideMove = function(_, n) r = n end, SetViewAngles = function() end })
+		move({ GetButtons = function() return b end, SetButtons = function(_, n) b = n end, SetForwardMove = function(_, n) f = n end, SetSideMove = function(_, n) r = n end, SetUpMove = function() end, SetViewAngles = function() end })
 		if not held and x == 0 and y == 0 then f0, r0 = f, r end
 		return math.sqrt((f - f0) ^ 2 + (r - r0) ^ 2), bit.band(b, env.IN_SPEED) ~= 0
 	end
@@ -797,4 +797,65 @@ test("performance page: has its settings, other addons add to it with a hook", n
 	end)
 	for _ = 1, 2 do s.MenuOpen("performance") eq(items.my_effects.page, "performance") eq(items.my_effects.state(), true) eq(items.my_distance.slider.max, 10) eq(items.my_clear.group, "Mine") s.MenuClose() end
 	env.hook.Remove("VRMod_PerformanceMenu", "t") s.MenuOpen() eq(items.my_effects, nil) eq(items.my_clear, nil) ok(items.vrmod_postprocess) s.MenuClose()
+end)
+
+test("microphone: not allowed yet, a notice first and two fast presses open the question", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s = a.env, session(a)
+	local asked, granted, ui, chat = 0, false, false, 0
+	env.permissions.IsGranted = function() return granted end env.permissions.EnableVoiceChat = function(on) if on and not granted then asked = asked + 1 ui = true end end
+	env.gui.IsGameUIVisible = function() return ui end
+	env.hook.Add("VRMod_MicrophoneDoubleTap", "t", function() chat = chat + 1 return true end)
+	local function tap() H.press(a, "boolean_mute", true) H.press(a, "boolean_mute", false) end
+	local function wait(seconds) local till = env.RealTime() + seconds while env.RealTime() < till do w:step(1) end end
+	tap() eq(asked, 0) ok(s.IsMicrophoneNoticeOpen()) tap() eq(chat, 1, "fast from the start is the chat") eq(s.IsMicrophoneNoticeOpen(), false)
+	wait(1) tap() wait(1) tap() eq(asked, 0, "one more") wait(1) tap() eq(asked, 0, "slow") tap() eq(asked, 1, "two fast ones") eq(chat, 1) eq(env.vrmod.IsMicrophoneOn(), false)
+	granted = true wait(1) eq(env.vrmod.IsMicrophoneOn(), true, "on after a yes") env.vrmod.SetMicrophone(false)
+	granted, ui = false, false for _ = 1, 3 do env.vrmod.SetMicrophone(true) end eq(asked, 2, "buttons of menus")
+	ui = false wait(5) granted = true wait(1) eq(env.vrmod.IsMicrophoneOn(), false, "the answer was no") granted = false
+	env.vrmod.SetMicrophone(true) wait(7) eq(s.IsMicrophoneNoticeOpen(), false, "goes away")
+	env.hook.Add("VRMod_MicrophoneNotAllowed", "t", function() return true end) for _ = 1, 3 do env.vrmod.SetMicrophone(true) end eq(asked, 2) env.hook.Remove("VRMod_MicrophoneNotAllowed", "t")
+	env.RunConsoleCommand("vrmod_microphone_confirm", "0") w:step(2) env.vrmod.SetMicrophone(true) eq(asked, 3, "without the notice")
+end)
+
+test("microphone: a refused question says so, the quick menu needs no fast presses", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s = a.env, session(a)
+	local asked, granted, ui = 0, false, false
+	env.permissions.IsGranted = function() return granted end env.permissions.EnableVoiceChat = function(on) if on and not granted then asked = asked + 1 end end
+	env.gui.IsGameUIVisible = function() return ui end
+	local function wait(seconds) local till = env.RealTime() + seconds while env.RealTime() < till do w:step(1) end end
+	env.vrmod.SetMicrophone(true) wait(2) eq(asked, 0) ok(s.IsMicrophoneNoticeOpen()) s.AskForMicrophone() eq(asked, 1) eq(s.IsMicrophoneNoticeOpen(), false)
+	ui = true wait(1) ui = false wait(5) ui = true wait(1) granted = true wait(1) eq(env.vrmod.IsMicrophoneOn(), true, "answered after the main menu was closed and opened again")
+	env.vrmod.SetMicrophone(false) granted, ui = false, false s.AskForMicrophone() H.stopVR(a) wait(5) eq(env.timer.Exists("vrmod_microphone_question"), false, "nothing left after vr")
+end)
+
+test("noclip: flies where the head looks, the hand points or the weapon points, the view stays on the weapon", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s = a.env, session(a)
+	local P, E = env.FindMetaTable("Player"), env.FindMetaTable("Entity") P.GetWalkSpeed = function() return 200 end P.GetRunSpeed = function() return 400 end P.GetMaxSpeed = function() return 200 end
+	E.GetMoveType = function() return env.MOVETYPE_NOCLIP end
+	local move = env.hook.GetTable().CreateMove.vrmod_locomotion
+	local function fly(x, y) --what noclip makes of the command
+		local b, f, r, u, view = 0, 0, 0, 0, nil
+		s.input.vector2_walkdirection = env.Vector(x, y, 0)
+		move({ GetButtons = function() return b end, SetButtons = function(_, n) b = n end, SetForwardMove = function(_, n) f = n end, SetSideMove = function(_, n) r = n end, SetUpMove = function(_, n) u = n end, SetViewAngles = function(_, n) view = n end })
+		return view:Forward() * f + view:Right() * r + env.Vector(0, 0, u), view, bit.band(b, env.IN_SPEED) ~= 0
+	end
+	local function near(got, want, text) ok((got - want):Length() < 2, text .. ": " .. tostring(got) .. " instead of " .. tostring(want)) end
+	local head, hand, gun = env.Angle(-35, 70, 20), env.Angle(20, -100, 0), nil
+	s.tracking.hmd.ang = head s.tracking.pose_lefthand.ang = hand
+	for _, aim in ipairs { env.Angle(0, 0, 0), env.Angle(50, 200, 0), env.Angle(-80, 10, 0) } do
+		s.viewModelMuzzle = { Ang = aim, Pos = env.Vector() } s.currentvmi = nil gun = aim
+		local flat = function(x) return env.Angle(x.pitch, x.yaw, 0) end
+		env.RunConsoleCommand("vrmod_noclip_direction", "0") w:step(2) s.tracking.hmd.ang = head s.tracking.pose_lefthand.ang = hand s.viewModelMuzzle = { Ang = aim, Pos = env.Vector() }
+		local v, view, run = fly(0, 1) near(v, flat(head):Forward() * 400, "head") eq(run, true) ok((view:Forward() - aim:Forward()):Length() < 0.01, "still aims")
+		near(fly(1, 0), flat(head):Right() * 400, "sideways") near(fly(0, 0.05), env.Vector(), "a worn stick") near(fly(0, 0), env.Vector(), "rest")
+		env.RunConsoleCommand("vrmod_noclip_direction", "1") w:step(2) s.tracking.hmd.ang = head s.tracking.pose_lefthand.ang = hand s.viewModelMuzzle = { Ang = aim, Pos = env.Vector() } near(fly(0, 1), hand:Forward() * 400, "left hand")
+		env.RunConsoleCommand("vrmod_noclip_direction", "2") w:step(2) s.tracking.hmd.ang = head s.viewModelMuzzle = { Ang = aim, Pos = env.Vector() } near(fly(0, 1), aim:Forward() * 400, "weapon")
+	end
+	eq(s.menuPages.movement.title, "Movement") eq(s.menuPageItems.vrmod_noclip_direction.page, "movement") eq(s.menuPageItems.vrmod_smoothturn.page, "movement")
 end)
