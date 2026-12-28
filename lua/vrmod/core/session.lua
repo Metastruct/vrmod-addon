@@ -372,6 +372,54 @@ if CLIENT then
 		cam.End2D()
 	end
 
+	--a line at the top of the desktop window. hook VRMod_DesktopNote(text): return another text, or false for none
+	local function DrawDesktopNote()
+		local text = session.IsOverlayOpen() and "The SteamVR menu is open"
+			or not system.IsLinux() and not system.HasFocus() and "Click here to use the keyboard and mouse in the game" or nil
+		local changed = hook.Run("VRMod_DesktopNote", text)
+		if changed ~= nil then
+			text = changed
+		end
+		if not text then return end
+		cam.Start2D()
+		surface.SetFont("DermaLarge")
+		local w, h = surface.GetTextSize(text)
+		draw.RoundedBox(8, ScrW()/2-w/2-16, 12, w+32, h+16, Color(20,22,30,225))
+		draw.SimpleText(text, "DermaLarge", ScrW()/2, 20, Color(255,200,90), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+		cam.End2D()
+	end
+
+	--Vr takes the hook RenderScene for itself, but many addons only use it to find out where the eyes are, for example to
+	--play sounds from the right direction. Those get the view of the headset instead.
+	--hook VRMod_ViewHooks(names): add the names of your RenderScene hooks that only read the position and angles
+	local viewHookNames, viewHooks = {}, {}
+	local function FindViewHooks()
+		viewHookNames = { "webaudio2", "pac_webaudio2", "pac_webaudio_3d", "pac_eyeangles_eyepos" } --chatsounds and pac3
+		ProtectedCall(function() hook.Run("VRMod_ViewHooks", viewHookNames) end)
+	end
+	local function RunViewHooks(pos, ang)
+		local hooks = hook.GetTable().RenderScene or {}
+		for _,name in ipairs(viewHookNames) do
+			if isfunction(hooks[name]) then --taken out, or it could run a second time in the same frame with the view of the desktop
+				viewHooks[name] = hooks[name]
+				hook.Remove("RenderScene", name)
+			end
+			local func = viewHooks[name]
+			if func then
+				ProtectedCall(function() func(pos, ang, session.view.fov) end)
+			end
+		end
+	end
+	local function RestoreViewHooks()
+		local hooks = hook.GetTable().RenderScene or {}
+		for name,func in pairs(viewHooks) do
+			if not hooks[name] then
+				hook.Add("RenderScene", name, func)
+			end
+		end
+		viewHooks = {}
+	end
+
 	function VRUtilClientStart()
 		local error = vrmod.GetStartupError()
 		if error then
@@ -518,15 +566,14 @@ if CLIENT then
 				dopostprocess = convars.vrmod_postprocess:GetBool()
 			}
 		
-		local desktopView = convars.vrmod_desktopview:GetInt()
 		local cropVerticalMargin = (1 - (ScrH()/ScrW() * (rtWidth/2) / rtHeight)) / 2
-		local cropHorizontalOffset = (desktopView==3) and 0.5 or 0
 		local mat_rt = CreateMaterial("vrmod_mat_rt"..tostring(SysTime()), "UnlitGeneric",{ ["$basetexture"] = session.rt:GetName() })
 			
 		local currentViewEnt = LocalPlayer()
 		local pos1, ang1
 			
 		local lastFrame = 0
+		FindViewHooks()
 		hook.Add("RenderScene","vrutil_hook_renderscene",function()
 			
 			local frameNumber = FrameNumber()
@@ -543,10 +590,16 @@ if CLIENT then
 
 			--handle tracking
 			local rawPoses = VRMOD_GetPoses()
+			local trackerRoles = session.trackerRoles
 			for k,v in pairs(rawPoses) do
+				k = trackerRoles and trackerRoles[k] or k --see AssignTrackers in body/full_body.lua
 				session.tracking[k] = session.tracking[k] or {}
 				local worldPose = session.tracking[k]
 				worldPose.pos, worldPose.ang = LocalToWorld(v.pos * session.scale, v.ang, session.origin, session.originAngle)
+				local sum = v.pos.x + v.pos.y + v.pos.z --the last pose of a tracker that is gone stays, exactly the same
+				if sum ~= worldPose.sum then
+					worldPose.sum, worldPose.movedAt = sum, RealTime()
+				end
 				worldPose.vel = LocalToWorld(v.vel, Angle(0,0,0), Vector(0,0,0), session.originAngle) * session.scale
 				worldPose.angvel = LocalToWorld(Vector(v.angvel.pitch, v.angvel.yaw, v.angvel.roll), Angle(0,0,0), Vector(0,0,0), session.originAngle)
 				if k == "pose_righthand" then
@@ -612,6 +665,7 @@ if CLIENT then
 				session.view.origin, session.view.angles = session.tracking.hmd.pos, session.tracking.hmd.ang
 			end
 			currentViewEnt = viewEnt
+			RunViewHooks(Vector(session.view.origin), Angle(session.view.angles))
 			
 			--
 			session.view.origin = session.view.origin + session.view.angles:Forward()*-(eyez*session.scale)
@@ -649,16 +703,20 @@ if CLIENT then
 			render.PopRenderTarget( session.rt )
 			
 			--The headset always gets its picture, otherwise it freezes while a desktop overlay or another window is used.
-			--Only the desktop says that the game has no keyboard and mouse. Linux shows the normal view there.
-			if not system.IsLinux() and not system.HasFocus() then
-				DrawDesktopMessage("Please focus the game window")
-			elseif desktopView > 1 then
+			--The desktop shows one of the two eyes again, so it costs next to nothing. A note there says if the game has
+			--no keyboard and mouse.
+			local desktopView = convars.vrmod_desktopview:GetInt()
+			if desktopView > 1 then
+				local cropHorizontalOffset = (desktopView==3) and 0.5 or 0
 				surface.SetDrawColor(255,255,255,255)
 				surface.SetMaterial(mat_rt)
 				render.CullMode(1)
 				surface.DrawTexturedRectUV(-1, -1, 2, 2, cropHorizontalOffset, 1-cropVerticalMargin, 0.5+cropHorizontalOffset, cropVerticalMargin)
 				render.CullMode(0)
+			else
+				render.Clear(0,0,0,255,true,true)
 			end
+			DrawDesktopNote()
 			
 			hook.Call("VRMod_PostRender")
 			
@@ -755,6 +813,7 @@ if CLIENT then
 		LocalPlayer():GetViewModel():RemoveEffects(EF_NODRAW)
 		
 		hook.Remove("RenderScene","vrutil_hook_renderscene")
+		RestoreViewHooks()
 		hook.Remove("PreDrawViewModel","vrutil_hook_predrawviewmodel")
 		hook.Remove( "DrawPhysgunBeam", "vrutil_hook_drawphysgunbeam")
 		hook.Remove( "PreDrawHalos", "vrutil_hook_predrawhalos")

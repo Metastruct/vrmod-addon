@@ -29,13 +29,23 @@ surface.CreateFont( "vrmod_Verdana37", {
 	antialias = true,
 } )
 
-local open = false
-local releaseItem --what was pointed at when the button was let go
+--[[
+	hook VRMod_WeaponMenuOpen()			return true if you show your own
+	hook VRMod_WeaponMenuClose(select)	the button was let go, only runs then. select is false if nothing should be chosen
+	hook VRMod_WeaponChosen(weapon)		return true to do something else than taking it in the hand
+	Otherwise it is the one of weapon_slots.lua, or the window below with vrmod_weapon_slots 0.
+--]]
 
-function VRUtilWeaponMenuOpen()
-	if open then return end
-	open = true
-	
+local open = false
+local style --"hook", "slots" or "window"
+local releaseItem --what was pointed at when the button was let go, -1 for nothing
+
+local function Choose(weapon)
+	if not IsValid(weapon) or hook.Run("VRMod_WeaponChosen", weapon) == true then return end
+	input.SelectWeapon(weapon)
+end
+
+local function OpenWindow()
 	--
 	local items = {}
 		
@@ -94,8 +104,8 @@ function VRUtilWeaponMenuOpen()
 		session.GetHoveredWeapon = nil
 		local item = items[releaseItem or prevValues.hoveredItem]
 		releaseItem = nil
-		if item and IsValid(item.wep) then
-			input.SelectWeapon(item.wep)
+		if item then
+			Choose(item.wep)
 		end
 	end)
 	releaseItem = nil
@@ -189,8 +199,41 @@ function VRUtilWeaponMenuOpen()
 	
 end
 
+function VRUtilWeaponMenuOpen()
+	if open then return end
+	open, releaseItem = true, nil
+	if hook.Run("VRMod_WeaponMenuOpen") == true then
+		style = "hook"
+	elseif session.WeaponSlotsOpen() then
+		style = "slots"
+		session.GetHoveredWeapon = function() return session.WeaponSlotsSelected() or -1 end
+	else
+		style = "window"
+		OpenWindow()
+	end
+end
+
 function VRUtilWeaponMenuClose()
-	VRUtilMenuClose("weaponmenu")
+	if style == "window" or not open then
+		VRUtilMenuClose("weaponmenu")
+		return
+	end
+	open = false
+	local item = releaseItem
+	releaseItem, session.GetHoveredWeapon = nil, nil
+	if style == "hook" then
+		hook.Run("VRMod_WeaponMenuClose", item ~= -1)
+		return
+	end
+	item = item or session.WeaponSlotsSelected()
+	session.WeaponSlotsClose()
+	if not istable(item) then return end
+	vrmod.MenuFeedback("click")
+	if item.func then
+		item.func()
+	else
+		Choose(item.weapon)
+	end
 end
 
 --[[
@@ -234,8 +277,9 @@ function session.WeaponMenuButton(pressed)
 		end
 		return
 	end
-	local tapped = SysTime() - downTime < tapTime
-	releaseItem = open and not tapped and session.GetHoveredWeapon() or nil
+	--the hand is often faster than a tap: if it is on a weapon already, that is what is meant
+	local tapped = SysTime() - downTime < tapTime and not (style == "slots" and session.WeaponSlotsSelected())
+	releaseItem = open and not tapped and session.GetHoveredWeapon and session.GetHoveredWeapon() or nil
 	timer.Create("vrmod_weaponmenu_release", releaseDelay, 1, function()
 		if open and not closing and not tapped then
 			VRUtilWeaponMenuClose()

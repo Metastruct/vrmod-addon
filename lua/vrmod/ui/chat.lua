@@ -31,8 +31,17 @@ local text = "" --kept while the window is closed
 local replaced = false --the chat of an addon that is open: its panel or true
 local nametags = false
 
+--Servers with name tags of their own can use those for the button:
+--	hook VRMod_ToggleNametags(on)	return true if you show your own instead
+--	hook VRMod_NametagsState()		return true or false if yours are shown or not
+local function AreNametagsOn()
+	local on = hook.Run("VRMod_NametagsState")
+	if on ~= nil then return on end
+	return nametags
+end
+
 local function ToggleNametags()
-	nametags = not nametags
+	nametags = not AreNametagsOn()
 	if nametags then
 		if hook.Run("VRMod_ToggleNametags",true,session) ~= nil then return end
 		hook.Add( "PostDrawTranslucentRenderables", "vrutil_hook_nametags", function( depth, sky )
@@ -155,7 +164,7 @@ local function CreateWindow()
 		button.lit = lit
 	end
 	TopButton("X", nil, 48, vrmod.CloseChat)
-	TopButton("Name tags", "icon16/tag_blue.png", 180, ToggleNametags, function() return nametags end)
+	TopButton("Name tags", "icon16/tag_blue.png", 180, ToggleNametags, AreNametagsOn)
 	TopButton("Hand chat", "icon16/comments.png", 180, function() session.ToggleHandChat() end, function() return session.IsHandChatOn() end)
 	TopButton(function() return vrmod.IsMicrophoneOn() and "Mic on" or "Mic off" end, "icon16/sound.png", 150, function()
 		vrmod.SetMicrophone(not vrmod.IsMicrophoneOn())

@@ -252,6 +252,8 @@ local function makeMetas(realm)
 	function E:GetModel() local d = data(self) return d.model or d.ed.model end
 	function E:SetModel(m) local d = data(self) if realm.server then d.ed.model = m else d.model = m end end
 	function E:GetMoveType() return data(self).ed.moveType or 2 end
+	function E:SetNWBool(k, v) local ed = data(self).ed ed.nw = ed.nw or {} ed.nw[k] = v end
+	function E:GetNWBool(k, default) local v = (data(self).ed.nw or {})[k] if v == nil then return default or false end return v end
 	function E:SetMoveType(m) data(self).ed.moveType = m end
 	function E:GetGroundEntity() data(self) return realm:ent(w.edicts[0]) end
 	function E:OnGround() data(self) return true end
@@ -924,6 +926,7 @@ function W:newRealm(name, ed)
 	for i, n in ipairs { "IN_ATTACK", "IN_JUMP", "IN_DUCK", "IN_FORWARD", "IN_BACK", "IN_USE", "IN_SPEED", "IN_WALK", "IN_ATTACK2" } do env[n] = 2 ^ i end
 	env.MOVETYPE_WALK, env.MOVETYPE_NOCLIP, env.MOVETYPE_LADDER = 2, 8, 9
 	env.COLLISION_GROUP_NONE = 0
+	for i, n in ipairs { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "DIVIDE", "MULTIPLY", "MINUS", "PLUS", "ENTER", "DECIMAL" } do env["KEY_PAD_" .. n] = 36 + i end
 
 	if not r.server then self:clientLibs(r) end
 	self:netLib(r)

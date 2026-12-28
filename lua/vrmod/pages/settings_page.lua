@@ -31,6 +31,7 @@ local icons = {
 	vrmod_quickmenu = "arrow_out",
 	vrmod_focushint = "information",
 	vrmod_analogwalk = "joystick",
+	vrmod_overlay_move = "arrow_right",
 	vrmod_smoothturn = "arrow_rotate_clockwise",
 	vrmod_controlleroriented = "arrow_right",
 	vrmod_noclip_direction = "arrow_out",
@@ -67,6 +68,8 @@ local icons = {
 	vrmod_autostart = "control_play_blue",
 	vrmod_keyboard = "keyboard",
 	vrmod_menu_doubletap = "arrow_refresh",
+	vrmod_weapon_slots = "gun",
+	vrmod_keypad = "calculator",
 	vrmod_voicebubble = "comments",
 	vrmod_fps_custom = "clock",
 	vrmod_fps_limit = "time",
@@ -116,6 +119,8 @@ Toggle("vrmod_menu_rotate", "Moving windows turns them too", "Menu")
 Toggle("vrmod_quickmenu", "Hold menu button: quick menu", "Menu")
 Toggle("vrmod_menu_doubletap", "Menu button twice: last weapon", "Menu")
 Toggle("vrmod_keyboard", "Keyboard for text fields", "Menu")
+Toggle("vrmod_weapon_slots", "Weapon menu in columns", "Menu")
+Toggle("vrmod_keypad", "Number pad in the menu", "Menu")
 Toggle("vrmod_focushint", "Tell when clicks don't work", "Menu")
 
 Slider("vrmod_pickup_reach", "Reach, in units", "Grabbing", 0, 20, 1)
@@ -124,6 +129,7 @@ Toggle("vrmod_pickup_hint", "Vibrate when in reach", "Grabbing")
 Toggle("vrmod_grab_haptics", "Vibrate when grabbing", "Grabbing")
 
 Add("vrmod_height", { title = "Height adjustment", group = "Body", func = function() VRUtilOpenHeightMenu() end })
+Add("vrmod_calibrate_body", { title = session.CalibrateBodyTitle, icon = "icon16/user.png", group = "Body", func = session.CalibrateBody })
 Toggle("vrmod_heightmenu", "Height menu on start", "Body")
 Toggle("vrmod_seated", "Seated offset", "Body")
 Slider("vrmod_seatedoffset", "Seated offset", "Body", -60, 60, 1)
@@ -202,6 +208,7 @@ Toggle("vrmod_controlleroriented", "Walk where the hand points", "Direction")
 Choice("vrmod_noclip_direction", "Noclip", "Direction", 0, { "head", "left hand", "weapon" })
 
 Toggle("vrmod_analogwalk", "Stick sets the speed", "Walking")
+Toggle("vrmod_overlay_move", "Keep moving in the SteamVR menu", "Walking")
 Slider("vrmod_crouchthreshold", "Crouch below this height", "Walking", 10, 70, 1)
 
 Toggle("vrmod_smoothturn", "Smooth turning", "Turning")
@@ -225,6 +232,8 @@ end
 
 Toggle("vrmod_postprocess", "Post processing", "Picture, off is faster")
 Toggle("vrmod_mirror_world", "Mirror shows everything", "Picture, off is faster")
+--a copy of an eye that is there already, nothing is rendered for it
+Choice("vrmod_desktopview", "Desktop window", "Picture, off is faster", 1, { "nothing", "left eye", "right eye" })
 
 Add("vrmod_restart_performance", { title = "Restart VR now", icon = "icon16/arrow_refresh.png", group = restart, func = function()
 	session.menuPageItems.vrmod_restart.func()
@@ -232,7 +241,6 @@ end })
 if VRMOD_SetThreadedFrames then
 	Toggle("vrmod_multicore", "Multicore rendering", restart)
 end
-Choice("vrmod_desktopview", "Desktop", restart, 1, { "nothing", "left eye", "right eye" })
 
 --items of other addons, made again every time so that those of a removed hook disappear
 local added = {}

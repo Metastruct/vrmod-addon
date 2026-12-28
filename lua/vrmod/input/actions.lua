@@ -15,7 +15,7 @@ if CLIENT then
 
 		if hook.Call("VRMod_AllowDefaultAction", nil, action) == false then return end
 		
-		if action == "boolean_primaryfire" and pressed and session.menuFocus == "weaponmenu" then
+		if action == "boolean_primaryfire" and pressed and (session.menuFocus == "weaponmenu" or not session.menuFocus and session.IsWeaponSlotsOpen()) then
 			VRUtilWeaponMenuClose() --selects the weapon
 			return
 		end

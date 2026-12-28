@@ -201,6 +201,7 @@ test("weapon menu: flicker of the button does not select, a tap keeps it open", 
 	H.startVR(a) H.settle(w)
 	local env, s = a.env, session(a)
 	local opened, closed, isOpen, hovered = 0, 0, false, nil
+	env.RunConsoleCommand("vrmod_weapon_slots", "0") w:step(2)
 	local selected = {} env.input.SelectWeapon = function(x) selected[#selected + 1] = x end
 	local open, close = env.VRUtilMenuOpen, env.VRUtilMenuClose
 	env.VRUtilMenuOpen = function(uid, ...) if uid == "weaponmenu" then opened = opened + 1 end return open(uid, ...) end
@@ -215,6 +216,111 @@ test("weapon menu: flicker of the button does not select, a tap keeps it open", 
 	press() release() w:step(20) s.menuFocus = "weaponmenu" env.hook.Run("VRMod_Input", "boolean_primaryfire", true) eq(closed, 3, "the trigger selects")
 	local n = #selected press() release() w:step(20) eq(closed, 3) env.hook.Run("VRMod_EnterVehicle") eq(closed, 4, "closes in a vehicle") eq(#selected, n)
 	press() release() w:step(20) w:kill(a.ed) w:step(5) eq(closed, 5, "closes on death")
+end)
+
+test("weapon columns: the hand chooses up, down and sideways, letting go takes it, hooks replace it", new, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	H.startVR(a) H.settle(w)
+	local env, s = a.env, session(a)
+	local taken = {} env.input.SelectWeapon = function(x) taken[#taken + 1] = x.name end
+	local function wep(name, slot, pos) return { name = name, IsValid = function() return true end, GetSlot = function() return slot end, GetSlotPos = function() return pos end,
+		GetPrintName = function() return name end, GetClass = function() return name end, EntIndex = function() return pos end, Clip1 = function() return 3 end, GetPrimaryAmmoType = function() return -1 end } end
+	local weapons = { wep("c2", 2, 2), wep("a1", 0, 1), wep("c1", 2, 1), wep("e1", 5, 1), wep("c3", 2, 3) }
+	local meta = env.FindMetaTable("Player") local get = meta.GetWeapons meta.GetWeapons = function() return weapons end
+	local hand, start
+	local function press() env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) end
+	local function move(right, up) -- through the tracking of the test, relative to where the button was pressed
+		local yaw = env.Angle(0, s.tracking.hmd.ang.yaw, 0)
+		s.tracking.pose_righthand.pos = start + yaw:Right() * right + env.Vector(0, 0, up)
+		env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots()
+		local item = s.WeaponSlotsSelected() return item and item.title
+	end
+	press() ok(s.IsWeaponSlotsOpen(), "open") eq(move(0, 0), nil, "nothing at the start")
+	-- three columns, the empty slots are left out: a, c, e. The middle one is c
+	eq(move(0, 1.4), "c1") eq(move(0, -1.4), "c2") eq(move(0, 2.7), "c3") eq(move(0, 9), "c3", "further than the last one") eq(move(0, -9), "c2")
+	eq(move(-3, 1.4), "a1") eq(move(-3, -1.4), nil, "nothing below") eq(move(3, 1.4), "e1") eq(move(20, 1.4), "e1", "further than the last column")
+	env.VRUtilWeaponMenuClose() eq(taken[1], "e1") eq(s.IsWeaponSlotsOpen(), false)
+	press() move(0, 0) env.VRUtilWeaponMenuClose() eq(#taken, 1, "nothing at the height of the start")
+	press() move(0, 1.4) s.WeaponMenuCancel() eq(#taken, 1, "cancelled") eq(s.IsWeaponSlotsOpen(), false)
+	-- a small step back doesn't flicker
+	press() eq(move(0, 0.7), nil) eq(move(0, 1), "c1") eq(move(0, 0.5), "c1") eq(move(0, 0.2), nil) env.VRUtilWeaponMenuClose()
+	-- the trigger takes it and doesn't fire
+	env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) move(0, 1.4) s.menuFocus = false
+	local commands = {} local cc = meta.ConCommand meta.ConCommand = function(_, c) commands[#commands + 1] = c end
+	env.hook.Run("VRMod_Input", "boolean_primaryfire", true) eq(taken[2], "c1") eq(#commands, 0, "fired") meta.ConCommand = cc
+	-- a fast gesture is not a tap, one without a weapon is
+	s.WeaponMenuButton(true) start = env.Vector(s.tracking.pose_righthand.pos) move(0, 1.4) s.WeaponMenuButton(false) w:step(20) eq(s.IsWeaponSlotsOpen(), false, "fast gesture") eq(#taken, 3) taken[3] = nil
+	s.WeaponMenuButton(true) s.WeaponMenuButton(false) w:step(20) eq(s.IsWeaponSlotsOpen(), true, "a tap keeps it open") s.WeaponMenuCancel()
+	-- hooks
+	env.hook.Add("VRMod_BuildWeaponSlots", "t", function(columns) columns[1].items = {} columns[2].items[1].title = "mine" end)
+	env.VRUtilWeaponMenuOpen() start = env.Vector(s.tracking.pose_righthand.pos) eq(move(-20, 1.4), "mine", "an emptied column is gone") env.hook.Remove("VRMod_BuildWeaponSlots", "t")
+	env.hook.Add("VRMod_WeaponChosen", "t", function() return true end) env.VRUtilWeaponMenuClose() eq(#taken, 2) env.hook.Remove("VRMod_WeaponChosen", "t")
+	local log = {} env.hook.Add("VRMod_WeaponMenuOpen", "t", function() log[#log + 1] = "open" return true end) env.hook.Add("VRMod_WeaponMenuClose", "t", function(x) log[#log + 1] = tostring(x) end)
+	env.VRUtilWeaponMenuOpen() eq(s.IsWeaponSlotsOpen(), false) env.VRUtilWeaponMenuClose() env.VRUtilWeaponMenuOpen() s.WeaponMenuCancel() eq(table.concat(log, " "), "open true open false")
+	env.hook.Remove("VRMod_WeaponMenuOpen", "t") weapons = {} env.VRUtilWeaponMenuOpen() eq(s.IsWeaponSlotsOpen(), false, "no weapons") s.WeaponMenuCancel()
+	meta.GetWeapons = get
+end)
+
+test("full body: calibration sorts out trackers whose roles are mixed up", new, function(t)
+	for _, order in ipairs { { "pose_leftfoot", "pose_rightfoot", "pose_waist" }, { "pose_waist", "pose_rightfoot", "pose_leftfoot" }, { "pose_rightfoot", "pose_waist", "pose_leftfoot" } } do
+		local w = t:world() local a = H.players(w, "alice")
+		local right, mixed = H.stance(true, 20), H.stance(true, 20)
+		for i, role in ipairs { "pose_waist", "pose_leftfoot", "pose_rightfoot" } do mixed[order[i]] = right[role] end
+		H.startVR(a, mixed) H.settle(w) H.calibrate(a) H.settle(w)
+		local s = session(a) eq(a.env.vrmod.state.Cache("fbt")[a:ent(a.ed)].active, true, "calibrated")
+		local tr = s.tracking ok(tr.pose_waist.pos.z - tr.pose_leftfoot.pos.z > 30 and tr.pose_waist.pos.z - tr.pose_rightfoot.pos.z > 30, "waist")
+		local side = (tr.pose_leftfoot.pos - tr.pose_rightfoot.pos):Dot(a.env.Angle(0, 20, 0):Right()) ok(side < -5, "feet: " .. side)
+		H.press(a, "boolean_reload", false) H.calibrate(a) H.settle(w) ok(s.tracking.pose_waist.pos.z - s.tracking.pose_leftfoot.pos.z > 30, "again")
+	end
+end)
+
+test("view hooks: addons that only want to know where the eyes are get the headset, once a frame, and are put back", new, function(t)
+	local w = t:world() local a = H.players(w, "alice") local env = a.env
+	local calls, pos, ang = 0, nil, nil local function listener(p, r) calls, pos, ang = calls + 1, p, r end
+	env.hook.Add("RenderScene", "webaudio2", listener) local mine = 0 env.hook.Add("RenderScene", "my_view", function() mine = mine + 1 end)
+	env.hook.Add("VRMod_ViewHooks", "t", function(names) names[#names + 1] = "my_view" end)
+	H.startVR(a) H.settle(w) local s = session(a) calls, mine = 0, 0 w:step(10)
+	ok(calls >= 9 and calls <= 10, "calls: " .. calls) ok(mine >= 9 and mine <= 10) ok(pos:Distance(s.tracking.hmd.pos) < 0.01) eq(ang.yaw, s.tracking.hmd.ang.yaw)
+	calls = 0 env.hook.Add("RenderScene", "webaudio2", function() listener(pos, ang) end) w:step(10) ok(calls <= 10, "added again: " .. calls)
+	H.stopVR(a) ok(env.hook.GetTable().RenderScene.webaudio2) ok(env.hook.GetTable().RenderScene.my_view)
+end)
+
+test("steamvr menu: walking goes on as it was, until it is closed", new, function(t)
+	local w = t:world() local a = H.players(w, "alice") H.startVR(a) H.settle(w)
+	local env, s, open = a.env, session(a), false
+	env.VRMOD_IsDashboardVisible = function() return open end
+	s.input.vector2_walkdirection.x, s.input.vector2_walkdirection.y = 0, 1 eq(s.GetWalkStick().y, 1)
+	local think = env.hook.GetTable().Think.vrmod_overlay
+	open = true think() s.input.vector2_walkdirection.y = 0 think() eq(s.GetWalkStick().y, 1, "goes on") open = false think() eq(s.GetWalkStick().y, 0, "stops with the menu")
+	env.RunConsoleCommand("vrmod_overlay_move", "0") w:step(2) s.input.vector2_walkdirection.y = 1 open = true think() s.input.vector2_walkdirection.y = 0 think() eq(s.GetWalkStick().y, 0, "turned off")
+end)
+
+test("steamvr menu: the state arrives at most once a second, the last one always", new, function(t)
+	local w = t:world() local a, b = H.players(w, "alice", "bob") H.startVR(a) H.settle(w)
+	local open, changes = false, 0
+	a.env.VRMOD_ShouldApplicationPause = function() return open end
+	w.sv.env.hook.Add("VRMod_OverlayChanged", "t", function() changes = changes + 1 end)
+	local function seen(r) return r.env.vrmod.IsPlayerInOverlay(r:ent(a.ed)) end
+	w:step(200) eq(seen(w.sv), false)
+	open = true w:step(60) eq(seen(w.sv), true) eq(seen(b), true) eq(changes, 1)
+	for i = 1, 41 do open = not open w:step(8) end -- quickly on and off, ends with off
+	eq(open, false) ok(changes <= 8, "too many: " .. changes) w:step(200) eq(seen(w.sv), false) eq(seen(b), false, "the last one arrives")
+	open = true w:step(200) eq(seen(b), true) H.stopVR(a) w:step(200) eq(seen(b), false, "leaving vr ends it")
+end)
+
+test("number pad: keys are down as long as the trigger, hold keeps them, what the module can't goes to the server", new, function(t)
+	local w = t:world() local a = H.players(w, "alice") H.startVR(a) H.settle(w)
+	local env, sent, server = a.env, {}, {}
+	env.VRMOD_SendKeyEvent = function(vk, down) sent[#sent + 1] = (down and "+" or "-") .. ("%x"):format(vk) return true end
+	env.VRMOD_IsDashboardVisible = nil
+	w.sv.env.hook.Add("PlayerButtonDown", "t", function(_, k) server[#server + 1] = "+" .. k end) w.sv.env.hook.Add("PlayerButtonUp", "t", function(_, k) server[#server + 1] = "-" .. k end)
+	local keys = {} env.hook.Add("VRMod_KeypadLayout", "t", function(rows, full) keys = {} for _, row in ipairs(rows) do for _, key in ipairs(row) do if key.label then keys[key.label] = key end end end end)
+	env.vrmod.OpenKeypad() ok(env.vrmod.IsKeypadOpen(), "open")
+	local function down(l) keys[l].panel:OnDepressed() end local function up(l) keys[l].panel:OnReleased() end
+	down("5") eq(table.concat(sent, " "), "+65") up("5") eq(table.concat(sent, " "), "+65 -65")
+	sent = {} keys.Hold.func() down("4") up("4") down("6") up("6") eq(table.concat(sent, " "), "+64 +66", "both stay down") down("4") eq(sent[3], "-64")
+	env.vrmod.CloseKeypad() eq(sent[4], "-66", "closing lets go") eq(env.vrmod.IsKeypadOpen(), false)
+	sent = {} env.vrmod.OpenKeypad() down("Enter") w:step(10) eq(#sent, 0) eq(server[1], "+" .. env.KEY_PAD_ENTER) H.stopVR(a) w:step(20) eq(server[2], "-" .. env.KEY_PAD_ENTER, "leaving vr lets go")
 end)
 
 test("full body: calibration can be cancelled, and full body turned off and on from the menu", new, function(t)
@@ -436,7 +542,7 @@ end)
 
 test("quick menu: favourite weapons behind an item, the last weapon, choosing them", new, function(t)
 	local w = t:world() local a = H.players(w, "alice")
-	H.startVR(a) H.settle(w)
+	H.startVR(a) H.settle(w) a.env.RunConsoleCommand("vrmod_weapon_slots", "0") w:step(2)
 	local env, s, hook = a.env, session(a), a.env.hook
 	local sp = w.sv:ent(a.ed) for _, c in ipairs { "gmod_tool", "weapon_physgun", "weapon_pistol", "weapon_physcannon", "weapon_smg1" } do sp:Give(c) end w:step(3)
 	local picked env.input.SelectWeapon = function(x) picked = x:GetClass() a.ed.active = H.W.D[x].ed end
@@ -554,7 +660,7 @@ end)
 
 test("menu: the weapon button is a right click while pointing at a menu", new, function(t)
 	local w = t:world() local a = H.players(w, "alice")
-	H.startVR(a) H.settle(w)
+	H.startVR(a) H.settle(w) a.env.RunConsoleCommand("vrmod_weapon_slots", "0") w:step(2)
 	local env, s, log = a.env, session(a), {}
 	env.gui.InternalMousePressed = function(b) log[#log + 1] = b end env.gui.InternalMouseReleased = function(b) log[#log + 1] = -b end
 	env.VRUtilMenuOpen("t", 100, 100, nil, 4, H.V(), H.A(), 1, true)

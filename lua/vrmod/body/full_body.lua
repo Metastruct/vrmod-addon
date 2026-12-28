@@ -630,6 +630,51 @@ local function SetWanted(wanted)
 	hook.Add("VRMod_ExitVehicle","fbt_exitvehicle",function() Toggle(true) end)
 end
 
+--the trackers that SteamVR doesn't see (any more) or that have no role there, and whether there is any at all
+local trackerNames = { { "pose_waist", "waist" }, { "pose_leftfoot", "left foot" }, { "pose_rightfoot", "right foot" } }
+local function MissingTrackers()
+	local missing = {}
+	for _,v in ipairs(trackerNames) do
+		local pose = session.tracking[v[1]]
+		if not pose or RealTime() - (pose.movedAt or 0) > 2 then
+			missing[#missing+1] = v[2]
+		end
+	end
+	return missing, #missing < #trackerNames
+end
+
+--The roles in SteamVR are easily mixed up. Somebody who stands upright has the waist above the feet, and the left foot
+--on the left, so they are told apart by that.
+--session.trackerRoles[name in SteamVR] = what it is used as, or nil if they are the same
+local function AssignTrackers(yaw)
+	local tracking, found = session.tracking, {}
+	for _,v in ipairs(trackerNames) do
+		found[#found+1] = { role = v[1], pose = tracking[v[1]] }
+	end
+	table.sort(found, function(a, b) return a.pose.pos.z > b.pose.pos.z end)
+	local waist, left, right = found[1], found[2], found[3]
+	local forward = Angle(0,yaw,0)
+	if waist.pose.pos.z - left.pose.pos.z < 10 then return end --a foot is up or they lie on the floor: can't tell
+	if (left.pose.pos-right.pose.pos):Dot(forward:Right()) > 0 then
+		left, right = right, left
+	end
+	local rolesBefore = session.trackerRoles
+	local before = { tracking.pose_waist, tracking.pose_leftfoot, tracking.pose_rightfoot }
+	local now = { [waist.role] = "pose_waist", [left.role] = "pose_leftfoot", [right.role] = "pose_rightfoot" }
+	local roles, changed = {}, false
+	for _,v in ipairs(trackerNames) do
+		local used = session.trackerRoles and session.trackerRoles[v[1]] or v[1]
+		roles[v[1]] = now[used]
+		changed = changed or now[used] ~= v[1]
+	end
+	session.trackerRoles = changed and roles or nil
+	tracking.pose_waist, tracking.pose_leftfoot, tracking.pose_rightfoot = waist.pose, left.pose, right.pose
+	return function() --takes it back
+		session.trackerRoles = rolesBefore
+		tracking.pose_waist, tracking.pose_leftfoot, tracking.pose_rightfoot = before[1], before[2], before[3]
+	end
+end
+
 local function Calibrate()
 	StopCalibration() --in case the previous one wasn't finished
 	local ply = LocalPlayer()
@@ -668,6 +713,7 @@ local function Calibrate()
 				CalibrationFailed("This player model is not supported")
 				return
 			end
+			local undoRoles = AssignTrackers(calibrationModel:GetAngles().yaw)
 			local boneids = characterInfo[ply].boneids
 			calibrationModel:SetupBones()
 			local offsets = {}
@@ -675,6 +721,9 @@ local function Calibrate()
 				local pose = session.tracking[v[2]]
 				local pos, ang = WorldToLocal( calibrationModel:GetBoneMatrix(boneids[v[1]]):GetTranslation(), calibrationModel:GetAngles(), pose.pos, pose.ang )
 				if pos:Length() > maxTrackerDistance then
+					if undoRoles then
+						undoRoles() --the last calibration may still be in use
+					end
 					CalibrationFailed(v[3].." is too far from the model")
 					return
 				end
@@ -753,9 +802,26 @@ end
 
 session.StartFullBodyTracking = Start
 
+--from the menu: starts it, or says what is missing
+function session.CalibrateBody()
+	if calibrationModel then return end
+	local missing = MissingTrackers()
+	if session.sixPoints and #missing == 0 then
+		Calibrate()
+		return
+	end
+	surface.PlaySound("buttons/button10.wav")
+	notification.AddLegacy("SteamVR doesn't see a tracker for: "..table.concat(missing, ", ")..". Turn it on or give it that role in SteamVR", NOTIFY_ERROR, 10)
+end
+
+function session.CalibrateBodyTitle()
+	local missing, any = MissingTrackers()
+	if #missing == 0 then return "Calibrate body" end
+	return "Calibrate body: "..(any and "no "..table.concat(missing, ", no ") or "no trackers")
+end
 
 hook.Add("VRMod_OpenQuickMenu", "fbtcal", function()
-	for _,name in ipairs({"Calibrate Full-body Tracking", "Cancel calibration", "Turn off full body", "Turn on full body"}) do
+	for _,name in ipairs({"Calibrate Full-body Tracking", "Body tracker missing", "Cancel calibration", "Turn off full body", "Turn on full body"}) do
 		vrmod.RemoveInGameMenuItem(name)
 	end
 	if calibrationModel then
@@ -764,6 +830,11 @@ hook.Add("VRMod_OpenQuickMenu", "fbtcal", function()
 		vrmod.AddInGameMenuItem("Calibrate Full-body Tracking", 5, 0, function()
 			Calibrate()
 		end)
+	else
+		local _, any = MissingTrackers()
+		if any then --somebody wants to use it, but one is off
+			vrmod.AddInGameMenuItem("Body tracker missing", 5, 0, session.CalibrateBody)
+		end
 	end
 	local info = characterInfo[LocalPlayer()]
 	if not info or not info.headCalibrationPos then return end
@@ -774,6 +845,11 @@ hook.Add("VRMod_OpenQuickMenu", "fbtcal", function()
 		end)
 	elseif session.sixPoints then
 		vrmod.AddInGameMenuItem("Turn on full body", 5, 1, function() --the last calibration is still known
+			local tracking = session.tracking
+			if session.trackerRoles and tracking.pose_waist.pos.z < math.max(tracking.pose_leftfoot.pos.z, tracking.pose_rightfoot.pos.z) then
+				Calibrate() --the roles in SteamVR have been changed since then
+				return
+			end
 			SetWanted(true)
 			if not LocalPlayer():InVehicle() then
 				Toggle(true)

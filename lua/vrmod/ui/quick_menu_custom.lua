@@ -33,6 +33,8 @@ local function Choices()
 			end,
 		},
 		chat = { title = "Chat", icon = "icon16/comments.png", order = 30, func = function() vrmod.OpenChat() end },
+		keypad = { title = "Number pad", icon = "icon16/calculator.png", order = 35, visible = function() return GetConVar("vrmod_keypad"):GetBool() end,
+			state = vrmod.IsKeypadOpen, func = function() vrmod.OpenKeypad() end },
 		mainmenu = { title = "Main menu", icon = "icon16/house.png", order = 40, func = function() session.MenuOpen("home") end },
 		cleanup = { title = "Clean up my things", icon = "icon16/bin.png", order = 50, func = function() LocalPlayer():ConCommand("gmod_cleanup") end },
 		command = { title = command:GetString() ~= "" and command:GetString() or "Own command", icon = "icon16/application_xp_terminal.png", order = 60,

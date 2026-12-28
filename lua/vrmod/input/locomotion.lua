@@ -155,7 +155,7 @@ local function start()
 		local viewAngles = session.currentvmi and session.currentvmi.wrongMuzzleAng and session.tracking.pose_righthand.ang or session.viewModelMuzzle and session.viewModelMuzzle.Ang or session.tracking.hmd.ang
 		viewAngles = viewAngles:Forward():Angle()
 		cmd:SetViewAngles(viewAngles)
-		local stick = session.IsPhysgunRotating() and zeroVec or session.input.vector2_walkdirection
+		local stick = session.IsPhysgunRotating() and zeroVec or session.GetWalkStick()
 		--noclip behaviour
 		if moveType == MOVETYPE_NOCLIP then
 			originVelocity = ply:GetVelocity()

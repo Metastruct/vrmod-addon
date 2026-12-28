@@ -254,12 +254,12 @@ test("rendering: the headset keeps its picture when the window loses focus", { b
 	env.render.RenderView = function() views = views + 1 end
 	local focused, message = false, nil
 	env.system.HasFocus = function() return focused end
-	env.draw.DrawText = function(text) message = text end
+	env.draw.SimpleText = function(text) message = text end
 	for _, linux in ipairs { true, false } do
 		env.system.IsLinux = function() return linux end
 		views, message = 0, nil w:step(3)
 		ok(views > 0, linux and "linux" or "other systems")
-		eq(message, not linux and "Please focus the game window" or nil, "message on the desktop")
+		eq(message, not linux and "Click here to use the keyboard and mouse in the game" or nil, "message on the desktop")
 	end
 	focused, message = true, nil w:step(3) eq(message, nil, "gone with the focus")
 end)

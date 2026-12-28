@@ -405,7 +405,7 @@ end })
 local legacyIcons = {
 	["Spawn Menu"] = "icon16/application_view_tile.png", ["Context Menu"] = "icon16/wrench.png", ["Chat"] = "icon16/comments.png",
 	["Settings"] = "icon16/cog.png", ["Map Browser"] = "icon16/map.png", ["Toggle Noclip"] = "icon16/arrow_out.png",
-	["Calibrate Full-body Tracking"] = "icon16/user.png", ["Cancel calibration"] = "icon16/cancel.png",
+	["Calibrate Full-body Tracking"] = "icon16/user.png", ["Body tracker missing"] = "icon16/user_gray.png", ["Cancel calibration"] = "icon16/cancel.png",
 	["Turn off full body"] = "icon16/user_delete.png", ["Turn on full body"] = "icon16/user_add.png", ["Reset Vehicle View"] = "icon16/car.png",
 }
 local added = {}
@@ -419,7 +419,7 @@ hook.Add("VRMod_BuildMenu","vrmod_legacy",function()
 		added[id] = true
 		local settings = v.name == "Settings"
 		vrmod.AddMenuItem(id, {
-			title = settings and "Settings window" or v.name == "Calibrate Full-body Tracking" and "Calibrate body" or v.name,
+			title = settings and "Settings window" or v.name == "Calibrate Full-body Tracking" and "Calibrate body" or v.name == "Body tracker missing" and session.CalibrateBodyTitle or v.name,
 			icon = legacyIcons[v.name] or "icon16/plugin.png",
 			page = settings and "settings" or "home",
 			group = settings and "More" or nil,

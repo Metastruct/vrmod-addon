@@ -48,6 +48,8 @@ local function Icon(class)
 	return icons[class]
 end
 
+session.GetWeaponIcon = Icon
+
 local function Get()
 	local weapons = {}
 	local classes = string.Explode(" ", favourites:GetString())

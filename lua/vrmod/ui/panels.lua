@@ -365,7 +365,7 @@ if CLIENT then
 				--surface.SetDrawColor(255,0,0,255)
 				--surface.DrawOutlinedRect(0,0,v.width,v.height)
 			cam.End3D2D()
-			if v.cursorEnabled and (not heldMenu or heldMenu == k) then
+			if v.cursorEnabled and (heldMenu == k or not heldMenu and not session.IsWeaponSlotsOpen()) then --the weapon columns are in front of everything
 				local cursorX, cursorY = -1,-1
 				local cursorWorldPos = Vector(0,0,0)
 				local start = session.tracking.pose_righthand.pos
