@@ -239,6 +239,8 @@ test("weapon columns: the hand chooses up, down and sideways, letting go takes i
 		env.hook.GetTable().VRMod_PreRender.vrmod_weapon_slots()
 		local item = s.WeaponSlotsSelected() return item and item.title
 	end
+	-- locked by default, that is tested further down. First the one that turns with the hand
+	eq(env.GetConVar("vrmod_weapon_slots_lock"):GetString(), "1", "locked by default") env.RunConsoleCommand("vrmod_weapon_slots_lock", "0") w:step(2)
 	press() ok(s.IsWeaponSlotsOpen(), "open") eq(move(0, 0), nil, "nothing at the start")
 	-- the hand points straight at it, also when the head moves afterwards
 	do local plane env.EyePos = function() return s.view.origin end env.hook.Add("VRMod_DrawWeaponSlots", "f", function(_, _, pos, ang) plane = { pos, ang } return true end)

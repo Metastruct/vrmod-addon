@@ -6,10 +6,10 @@ if SERVER then return end
 	The hand starts in the middle. Move it towards a weapon, the nearest one is chosen. Letting go of the button takes it,
 	letting go in the middle takes nothing.
 	The first weapon of a slot is one step up, the second one step down, the third two steps up and so on, so that the
-	first ones are always near. It turns with the hand like the quick menu: the hand always points straight at it.
+	first ones are always near. It stays where and how it opened, only the hand moves to the weapon.
 	From behind the text is turned around, and what is chosen turns to the eyes when all is seen from the side.
 
-	vrmod_weapon_slots_lock 1: it doesn't turn with the hand, it stays the way it opened.
+	vrmod_weapon_slots_lock 0: it turns with the hand like the quick menu, the hand always points straight at it.
 	vrmod_weapon_slots 0 brings the old window back. To replace the whole menu use VRMod_WeaponMenuOpen, see weapon_select.lua
 
 	hook VRMod_BuildWeaponSlots(columns)	columns[k] = { title, items }, from left to right, change them as you like. Items:
@@ -36,7 +36,7 @@ if SERVER then return end
 local session = vrmod.state.session
 
 local _, settings = vrmod.AddCallbackedConvar("vrmod_weapon_slots", nil, "1", nil, nil, nil, nil, tobool)
-vrmod.AddCallbackedConvar("vrmod_weapon_slots_lock", nil, "0", nil, nil, nil, nil, tobool)
+vrmod.AddCallbackedConvar("vrmod_weapon_slots_lock", nil, "1", nil, nil, nil, nil, tobool)
 vrmod.AddCallbackedConvar("vrmod_weapon_colors", nil, "1", nil, nil, nil, nil, tobool)
 
 local rowHeight, tallest, widest = 2.2, 15, 24 --units, more than tallest up or down is pushed together, and columns get narrower
@@ -61,7 +61,7 @@ local colors = { --what everybody has all the time, so that it is found quickly
 local columns, columnWidth, height
 local selected
 local localMiddle --where the hand was, relative to the play space, so that it comes along when walking and turning
-local lockedPos, lockedAng --the plane, also relative to the play space. Only with vrmod_weapon_slots_lock
+local lockedPos, lockedAng --the plane, also relative to the play space. nil without vrmod_weapon_slots_lock
 local tipX, tipY = 0, 0
 
 local function Ammo(weapon)
