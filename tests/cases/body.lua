@@ -7,6 +7,7 @@ for _, model in ipairs(MODELS) do
 		local w = t:world()
 		local a = w:connect("alice", { model = model }) local b = w:connect("bob", { pos = V(100, 0, 0) }) w:step(150)
 		H.startVR(a, H.stance(false, 25)) H.settle(w, 120)
+		a.env.vrmod.state.session.showHead = true w:step(2) -- not hidden from its owner
 		for _, r in ipairs { a, b } do
 			local v, p = r.env.vrmod, r:ent(a.ed)
 			local lp, la = v.GetLeftHandPose(p)
@@ -116,6 +117,7 @@ end
 for _, model in ipairs(MODELS) do
 	test("full body: calibrated stance matches the reference pose, " .. model:match("[^/]*$"), function(t)
 		local w, a, b = fbt(t, model)
+		a.env.vrmod.state.session.showHead = true w:step(2) -- not hidden from its owner
 		local want = expected(w, a)
 		for _, r in ipairs { a, b } do
 			for _, n in ipairs { "pelvis", "lfoot", "rfoot" } do
@@ -216,3 +218,31 @@ test("full body: follows a model that is changed on the clients only, and keeps 
 	wear("models/player/kleiner.mdl") check("taken off")
 	H.stopVR(a)
 end)
+
+for _, full in ipairs { false, true } do
+test("own head: bones attached to it are hidden too, " .. (full and "full body" or "standard"), { baseline = "new: only the head bone was hidden" }, function(t)
+	local w, a, b
+	if full then w, a, b = fbt(t, "models/player/ears.mdl")
+	else w = t:world() a, b = w:connect("alice", { model = "models/player/ears.mdl" }), w:connect("bob", { pos = V(100, 0, 0) }) w:step(150) H.startVR(a) H.settle(w) end
+	local me, session = a:ent(a.ed), a.env.vrmod.state.session
+	local seen = { eyes = 0, others = 0 }
+	a.env.hook.Add("PostPlayerDraw", "a_test", function(ply) -- the drawn bones, whatever the other hooks of this event do
+		if ply ~= me then return end
+		local ep = a.env.EyePos()
+		local eyes = ep == session.eyePosLeft or ep == session.eyePosRight
+		seen[eyes and "eyes" or "others"] = seen[eyes and "eyes" or "others"] + 1
+		local neck = H.bone(a, a.ed, "Neck1")
+		for _, n in ipairs { "Head1", "Ear", "EarTip" } do
+			local d = (H.bone(a, a.ed, n) - neck):Length()
+			if eyes then near(d, 0, 1e-6, n .. " in the eyes") else ok(d > 3, n .. " is hidden outside of the eyes") end
+		end
+	end)
+	w:step(10)
+	ok(seen.eyes > 0, "never drawn in the eyes")
+	local ear, head = me:LookupBone("ValveBiped.Bip01_Ear"), me:LookupBone("ValveBiped.Bip01_Head1")
+	near((me:GetBoneMatrix(ear):GetTranslation() - me:GetBoneMatrix(head):GetTranslation()):Length(), V(0, 5, 7):Length(), 0.01, "the bones are back after drawing")
+	near((H.bone(b, a.ed, "Ear") - H.bone(b, a.ed, "head")):Length(), V(0, 5, 7):Length(), 0.01, "ear for others")
+	a.env.hook.Remove("PostPlayerDraw", "a_test") H.stopVR(a)
+	near(me:GetManipulateBoneScale(head), V(1, 1, 1), 0, "head scale after exit")
+end)
+end

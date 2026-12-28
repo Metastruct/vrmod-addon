@@ -57,6 +57,68 @@ if CLIENT then
 		return ply.vrmod_pm_before == current and fromServer or current
 	end
 	
+	--Hides the own head in the eyes. Ears, eyes, a jaw or a hat can have bones of their own that stay visible when only the
+	--head bone is scaled. The whole head goes into the neck, or the skin between the two would be stretched in front of the eyes
+	local zeroVec, oneVec = Vector(0,0,0), Vector(1,1,1)
+	local headBones, headBone, headModel, headCount = {}
+	local hiddenPly, hiddenMatrices
+	
+	local function RestoreHead(ply)
+		if not hiddenPly or ply and hiddenPly ~= ply then return end
+		if IsValid(hiddenPly) and hiddenPly:GetBoneCount() == headCount then
+			for bone, mtx in pairs(hiddenMatrices) do
+				if hiddenPly:GetBoneMatrix(bone) then
+					hiddenPly:SetBoneMatrix(bone, mtx)
+				end
+			end
+		end
+		hiddenPly, hiddenMatrices = nil, nil
+	end
+	
+	--before the bones are set up
+	function session.UpdateOwnHead(ply, head)
+		RestoreHead(ply)
+		local ep = EyePos()
+		local hide = not session.showHead and (ep == session.eyePosLeft or ep == session.eyePosRight) and ply:GetViewEntity() == ply
+		ply:ManipulateBoneScale(head, hide and zeroVec or oneVec)
+		return hide
+	end
+	
+	--after the bones are set up
+	function session.HideOwnHead(ply, head)
+		local model, count = ply:GetModel(), ply:GetBoneCount()
+		if head ~= headBone or model ~= headModel or count ~= headCount then
+			headBones, headBone, headModel, headCount = {}, head, model, count
+			for i = 0, count-1 do
+				local bone = i
+				while bone and bone >= 0 and bone ~= head do
+					bone = ply:GetBoneParent(bone)
+				end
+				if bone == head then
+					headBones[#headBones+1] = i
+				end
+			end
+		end
+		local neck = ply:GetBoneMatrix(ply:GetBoneParent(head))
+		if not neck then return end
+		local hidden = Matrix()
+		hidden:SetTranslation(neck:GetTranslation())
+		hidden:SetAngles(neck:GetAngles())
+		hidden:SetScale(zeroVec)
+		hiddenPly, hiddenMatrices = ply, {}
+		for i = 1,#headBones do
+			local bone = headBones[i]
+			local mtx = ply:GetBoneMatrix(bone)
+			if mtx then --prevent unwritable bone errors
+				hiddenMatrices[bone] = mtx
+				ply:SetBoneMatrix(bone, hidden)
+			end
+		end
+	end
+	
+	--other addons attach things to the head, for them it is where it was
+	hook.Add("PostPlayerDraw","vrmod_hide_head",RestoreHead)
+	
 	--The body in vr is made for one model. Make it again when the player gets another one
 	local checked = state.Cache("playermodel")
 	local settleTime = 0.1 --seconds, some addons set the model several times in a row

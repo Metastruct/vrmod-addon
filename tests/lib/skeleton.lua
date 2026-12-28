@@ -31,6 +31,10 @@ local function build(opt)
 	add("Spine4", "Spine2", basis(V(-1, 0, 57), U, F))
 	add("Neck1", "Spine4", basis(V(-1, 0, 61), U, F))
 	add("Head1", "Neck1", basis(V(0, 0, 65), U + F * 0.17, -F))
+	if opt.ears then
+		add("Ear", "Head1", basis(V(0, 5, 72), U, F))
+		add("EarTip", "Ear", basis(V(0, 7, 78), U, F))
+	end
 	for _, s in ipairs { { "L", 1 }, { "R", -1 } } do
 		local n, side = s[1], L * s[2]
 		local arm = (side - U * 0.8):GetNormalized()
@@ -71,6 +75,7 @@ end
 
 M.models["models/player/group01/male_01.mdl"] = build { wrist = true }
 M.models["models/player/kleiner.mdl"] = build {}
+M.models["models/player/ears.mdl"] = build { ears = true }
 M.models["models/player/vr_hands.mdl"] = build {}
 M.models["models/weapons/c_arms.mdl"] = build {}
 M.models["models/weapons/c_pistol.mdl"] = build {}

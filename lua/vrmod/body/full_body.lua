@@ -795,8 +795,10 @@ local function Start( ply )
 	if ply == LocalPlayer() then
 		hook.Add("PrePlayerDraw","fbt_test_preplayerdraw",function( player )
 			if player ~= ply then return end
-			local eyePos = EyePos()
-			ply:ManipulateBoneScale( info.boneids.head, not session.showHead and (eyePos == session.eyePosLeft or eyePos == session.eyePosRight) and ply:GetViewEntity() == ply and zeroVec or Vector(1,1,1) )
+			if not session.UpdateOwnHead( ply, info.boneids.head ) then return end
+			ply:SetupBones()
+			if ply:GetBoneCount() ~= info.boneCount then return end --the model has just changed, see playermodel.lua
+			session.HideOwnHead( ply, info.boneids.head )
 		end)
 	end
 end

@@ -501,7 +501,7 @@ if CLIENT then
 	
 	-------------------------------------------------------------
 	local handYaw = 0
-	local up, oneVec = Vector(0,0,1), Vector(1,1,1)
+	local up = Vector(0,0,1)
 	local function PreRenderFunc()
 		if convars.vrmod_oldcharacteryaw:GetBool() then
 			local unused, relativeAng = WorldToLocal(zeroVec,Angle(0,session.tracking.hmd.ang.yaw,0),zeroVec,Angle(0,session.characterYaw,0))
@@ -543,11 +543,7 @@ if CLIENT then
 		--hide head in first person
 		local frameNumber = FrameNumber()
 		local posed = charinfo.frameNumber == frameNumber --already done for this frame
-		if ply == LocalPlayer() then
-			local ep = EyePos()
-			local hide = not session.showHead and (ep == session.eyePosLeft or ep == session.eyePosRight) and ply:GetViewEntity() == ply
-			ply:ManipulateBoneScale(charinfo.bones.b_head, hide and zeroVec or oneVec)
-		end
+		local hideHead = ply == LocalPlayer() and session.UpdateOwnHead(ply, charinfo.bones.b_head)
 		
 		local inVehicle = ply:InVehicle()
 		local plyPos = ply:GetPos()
@@ -572,6 +568,9 @@ if CLIENT then
 			if not inVehicle then
 				UpdateRenderPos(charinfo, frame) --the crouch offsets have changed, the other draws of this frame use them
 			end
+		end
+		if hideHead then
+			session.HideOwnHead(ply, charinfo.bones.b_head)
 		end
 		--
 		if inVehicle and ply:GetVehicle():GetClass() ~= "prop_vehicle_prisoner_pod" then return end

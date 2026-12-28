@@ -161,6 +161,12 @@ function X:SetForward(v) self[1], self[5], self[9] = v.x, v.y, v.z end
 function X:SetRight(v) self[2], self[6], self[10] = -v.x, -v.y, -v.z end
 function X:SetUp(v) self[3], self[7], self[11] = v.x, v.y, v.z end
 function X:GetScale() return vec(self:GetForward():Length(), self:GetRight():Length(), self:GetUp():Length()) end
+function X:SetScale(v)
+	for c, k in ipairs { "x", "y", "z" } do
+		local l = math.sqrt(self[c]^2 + self[c + 4]^2 + self[c + 8]^2)
+		for r = 0, 8, 4 do self[c + r] = l > 0 and self[c + r] / l * v[k] or 0 end
+	end
+end
 function X:GetInverseTR()
 	local a = self
 	local t = self:GetTranslation()
