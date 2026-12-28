@@ -144,7 +144,7 @@ local boneShort = { pelvis = "Pelvis", head = "Head1", lhand = "L_Hand", rhand =
 function H.bone(c, ed, name)
 	local d = D[c:ent(ed)]
 	H.ok(d.drawn, "player was never drawn in " .. c.name)
-	local i = skeleton.models[ed.model].index["ValveBiped.Bip01_" .. (boneShort[name] or name)]
+	local i = skeleton.models[d.model or ed.model].index["ValveBiped.Bip01_" .. (boneShort[name] or name)]
 	local m = d.drawn[i]
 	return m:GetTranslation(), m:GetAngles()
 end

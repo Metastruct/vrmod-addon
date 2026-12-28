@@ -306,7 +306,7 @@ if CLIENT then
 	
 	
 	local function CharacterInit(ply)
-		local pmname = ply.vrmod_pm or ply:GetModel()
+		local pmname = session.GetPlayerModel(ply)
 		if characterInfo[ply] and characterInfo[ply].modelName == pmname then
 			return
 		end
@@ -428,6 +428,7 @@ if CLIENT then
 		RecursiveBoneTable2(cm, cm:LookupBone("ValveBiped.Bip01_R_Clavicle"), charinfo.boneinfo, charinfo.boneorder)
 		
 		charinfo.modelName = pmname
+		charinfo.boneCount = cm:GetBoneCount()
 		
 		local claviclePos = cm:GetBonePosition(charinfo.bones.b_leftClavicle)
 		local upperPos = cm:GetBonePosition(charinfo.bones.b_leftUpperarm)
@@ -475,6 +476,7 @@ if CLIENT then
 		local frame = entry and entry.lerpedFrame
 		if not frame or (ply:InVehicle() and ply:GetVehicle():GetClass() ~= "prop_vehicle_prisoner_pod") then return end
 		local charinfo = characterInfo[ply]
+		if ply:GetBoneCount() ~= charinfo.boneCount then return end --the model has just changed, see playermodel.lua
 		local bones = charinfo.bones
 		--runs for every bone setup, so the angles are only calculated when the pose has changed
 		local handAng, hmdAng = frame.righthandAng, frame.hmdAng
@@ -561,6 +563,7 @@ if CLIENT then
 		--A player gets drawn several times per frame (depth passes, both eyes, mirrors...) and the engine can set the bones
 		--up again for each of those, so this has to be repeated. Only the pose itself is calculated once per frame.
 		ply:SetupBones()
+		if ply:GetBoneCount() ~= charinfo.boneCount then return end --the model has just changed, see playermodel.lua
 			
 		--update ik once per frame per player
 		if not posed then

@@ -82,7 +82,7 @@ end
 local function Init( ply )
 	local info = characterInfo[ply] or {}
 	characterInfo[ply] = info
-	local pmname = ply.vrmod_pm or ply:GetModel()
+	local pmname = session.GetPlayerModel(ply)
 	if info.modelName == pmname then return end
 	
 	local tmpPlayerModel = ClientsideModel(pmname)
@@ -157,7 +157,7 @@ local function Init( ply )
 		if v == -1 and k ~= "leftWrist" and k ~= "rightWrist" and k ~= "leftUlna" and k ~= "rightUlna" then
 			session.errorText = (ply == LocalPlayer()) and "Missing bone: "..k or session.errorText
 			tmpPlayerModel:Remove()
-			characterInfo[ply] = nil
+			info.modelName = nil --the calibration stays for the next model
 			print("VRMod: FBT Init failed")
 			return false
 		end
@@ -678,7 +678,7 @@ end
 local function Calibrate()
 	StopCalibration() --in case the previous one wasn't finished
 	local ply = LocalPlayer()
-	calibrationModel = ClientsideModel(ply.vrmod_pm or ply:GetModel())
+	calibrationModel = ClientsideModel(session.GetPlayerModel(ply))
 	session.UpdateLocalBody()
 	calibrationModel:SetPos( Vector(session.tracking.hmd.pos.x, session.tracking.hmd.pos.y, ply:GetPos().z) )
 	calibrationModel:SetAngles( Angle(0, session.tracking.hmd.ang.yaw, 0) )
@@ -782,6 +782,7 @@ local function Start( ply )
 	info.frameNumber = nil
 	local boneinfo, boneCount = info.boneinfo, info.boneCount
 	ply:AddCallback("BuildBonePositions", function(ent, numbones)
+		if ply:GetBoneCount() ~= boneCount then return end --the model has just changed, see playermodel.lua
 		if not CalculateBonePositions(ply, info) then return end --no trackers
 		for i = 0,boneCount-1 do
 			if ply:GetBoneMatrix(i) then --prevent unwritable bone errors (happens sometimes in front of mirrors)

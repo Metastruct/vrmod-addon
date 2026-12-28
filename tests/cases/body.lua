@@ -185,3 +185,34 @@ test("full body and standard VR players side by side", function(t)
 	near(H.bone(c, a.ed, "lhand"), (a.env.vrmod.GetLeftHandPos()), 1, "tracked player after the other left")
 	eq(H.callbackCount(c, a.ed), 1) eq(H.callbackCount(c, b.ed), 0)
 end)
+
+test("the VR body follows a model that is changed on the clients only, and one from the server", { baseline = "new: the model is watched" }, function(t)
+	local w = t:world()
+	local a, b = w:connect("alice", { model = "models/player/kleiner.mdl" }), w:connect("bob", { pos = V(100, 0, 0) }) w:step(150)
+	local other = "models/player/group01/male_01.mdl" -- has other bone numbers
+	local function hands(text) for _, r in ipairs { a, b } do near(H.bone(r, a.ed, "rhand"), (H.handPos(a, "right")), 0.5, text .. " " .. r.name) near(H.bone(r, a.ed, "lhand"), (H.handPos(a, "left")), 0.5, text .. " left " .. r.name) end end
+	H.startVR(a) H.settle(w) hands("before")
+	for _, r in ipairs { a, b } do r:ent(a.ed).vrmod_pm, r:ent(a.ed).vrmod_pm_before = "models/player/kleiner.mdl", "models/player/kleiner.mdl" end
+	for _, r in ipairs { a, b } do r:ent(a.ed):SetModel(other) end H.settle(w) hands("worn on the clients")
+	eq(a.env.vrmod.state.session.GetPlayerModel(a:ent(a.ed)), other)
+	for _, r in ipairs { a, b } do r:ent(a.ed):SetModel("models/player/no_calf.mdl") end H.settle(w) -- not supported: no body and no error
+	for _, r in ipairs { a, b } do r:ent(a.ed):SetModel("models/player/kleiner.mdl") end H.settle(w) hands("taken off")
+	H.stopVR(a)
+end)
+
+test("full body: follows a model that is changed on the clients only, and keeps the calibration", { baseline = "new: the model is watched" }, function(t)
+	local w, a, b = fbt(t, "models/player/kleiner.mdl")
+	local function wear(model) for _, r in ipairs { a, b } do r:ent(a.ed):SetModel(model) end H.settle(w) end
+	local function check(text)
+		for _, r in ipairs { a, b } do
+			eq(r.env.vrmod.state.Cache("fbt")[r:ent(a.ed)].active, true, text .. " " .. r.name)
+			near(H.bone(r, a.ed, "lhand"), (a.env.vrmod.GetLeftHandPos()), 1, text .. " left hand " .. r.name) near(H.bone(r, a.ed, "rhand"), (a.env.vrmod.GetRightHandPos()), 1, text .. " right hand " .. r.name)
+			near((H.bone(r, a.ed, "lcalf") - H.bone(r, a.ed, "lfoot")):Length(), 16.5, 0.05, text .. " calf length " .. r.name)
+		end
+	end
+	for _, r in ipairs { a, b } do r:ent(a.ed).vrmod_pm, r:ent(a.ed).vrmod_pm_before = "models/player/kleiner.mdl", "models/player/kleiner.mdl" end
+	check("before") wear("models/player/group01/male_01.mdl") check("worn")
+	wear("models/player/no_calf.mdl") eq(a.env.vrmod.state.Cache("fbt")[a:ent(a.ed)].active, nil, "unsupported model")
+	wear("models/player/kleiner.mdl") check("taken off")
+	H.stopVR(a)
+end)
