@@ -500,8 +500,8 @@ test("voice bubble: off by default, level only with loopback, own voice is silen
 	local s, drawn = session(a), {} env.hook.Add("VRMod_DrawVoiceBubble", "t", function(_, level, _, _, view) drawn[#drawn + 1] = { level, view } return true end)
 	local function frame(mirror) drawn = {} env.EyePos = function() return mirror and env.Vector(9, 9, 9) or s.view.origin end for i = 1, 30 do env.hook.GetTable().VRMod_PreRender.vrmod_voice_bubble() end env.hook.GetTable().PostDrawTranslucentRenderables.vrmod_voice_bubble(false, false) return drawn[1] end
 	eq(frame(), nil) env.RunConsoleCommand("vrmod_voicebubble", "1") w:step(2)
-	eq(frame()[1], nil, "level not known") eq(frame()[2], true) eq(scale, 1) eq(frame(true)[2], false)
-	loop = true ok(frame()[1] > 0.3) eq(scale, 0) volume = 0 frame() frame() frame() eq(frame(), nil, "silent, no bubble") env.vrmod.SetMicrophone(false) frame() eq(scale, 1)
+	eq(frame(), nil, "level not known, not in view all the time") eq(scale, 1) eq(frame(true)[1], nil) eq(frame(true)[2], false)
+	loop = true ok(frame()[1] > 0.3) eq(frame()[2], true) eq(scale, 0) volume = 0 frame() frame() frame() eq(frame(), nil, "silent, no bubble") env.vrmod.SetMicrophone(false) frame() eq(scale, 1)
 end)
 
 local function field(env, text) -- a text field like in the game: the first # is removed, the caret counts characters

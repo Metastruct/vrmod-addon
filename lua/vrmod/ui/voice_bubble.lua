@@ -7,7 +7,7 @@ if SERVER then return end
 
 	The game only knows how loud you are with "voice_loopback 1", which addons can't set: use the launch option
 	+voice_loopback 1 or the console. It would also play your own voice to you, that is turned down here.
-	Without it the bubble stands still.
+	Without it the one beside the icon is not shown, it would be there all the time. The one above the head stands still.
 
 	hook VRMod_DrawVoiceBubble(ply, level, pos, ang, inView)
 			return true to draw it yourself. level: 0 to 1, or nil if it is not known. inView: the one beside the icon,
@@ -56,7 +56,7 @@ end)
 
 local function Draw(pos, ang, scale, inView)
 	local known = HasLoopback()
-	if known and level < 0.02 then return end --not talking
+	if known and level < 0.02 or not known and inView then return end --not talking, or nobody knows
 	if hook.Run("VRMod_DrawVoiceBubble", LocalPlayer(), known and level or nil, pos, ang, inView) == true then return end
 	cam.Start3D2D(pos, ang, scale)
 		draw.RoundedBox(12, -36, -44, 72, 38, colBubble)
