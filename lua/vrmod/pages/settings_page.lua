@@ -37,6 +37,7 @@ local icons = {
 	vrmod_noclip_direction = "arrow_out",
 	vrmod_climbing = "arrow_up",
 	vrmod_doors = "door",
+	vrmod_experimental_windows = "application_add",
 	vrmod_smoothturnrate = "time",
 	vrmod_crouchthreshold = "arrow_down",
 	vrmod_height = "user",
@@ -161,6 +162,8 @@ Slider("vrmod_hand_chat_dim", "Visibility when not looking", "Above the left han
 
 Toggle("vrmod_mirror_follow", "Moves with me", "Mirror")
 Slider("vrmod_mirror_size", "Size", "Mirror", 15, 120, 1)
+
+Toggle("vrmod_experimental_windows", "Show more windows of addons", "Experimental")
 
 Toggle("vrmod_hack_spawn_toolgun", "Spawn menu: place with tool gun", "Hacks")
 

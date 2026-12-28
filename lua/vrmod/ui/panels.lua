@@ -34,6 +34,7 @@ if CLIENT then
 		originals = { MouseX = gui.MouseX, MouseY = gui.MouseY, MousePos = gui.MousePos, GetCursorPos = input.GetCursorPos, IsMouseDown = input.IsMouseDown, CursorPos = FindMetaTable("Panel").CursorPos }
 		session.cursorFunctions = originals
 	end
+	originals.EnableScreenClicker = originals.EnableScreenClicker or gui.EnableScreenClicker --see popups.lua
 	gui.MouseX = function(...) if PointerActive() then return cursorX end return originals.MouseX(...) end
 	gui.MouseY = function(...) if PointerActive() then return cursorY end return originals.MouseY(...) end
 	gui.MousePos = function(...) if PointerActive() then return cursorX, cursorY end return originals.MousePos(...) end
@@ -407,7 +408,7 @@ if CLIENT then
 			for _,v in ipairs(menuOrder) do
 				SetPanelInput(v, v.panel == menuFocusPanel)
 			end
-			gui.EnableScreenClicker(menuFocusPanel ~= nil)
+			originals.EnableScreenClicker(menuFocusPanel ~= nil)
 			prevFocusPanel = menuFocusPanel
 		end
 		if session.menuFocus then
@@ -493,7 +494,7 @@ if CLIENT then
 			for button in pairs(mouseDown) do
 				MouseButton(button, false)
 			end
-			gui.EnableScreenClicker(false)
+			originals.EnableScreenClicker(false)
 		end
 	end
 	

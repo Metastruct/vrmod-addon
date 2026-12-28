@@ -69,7 +69,7 @@ local function Hide()
 	shown = false
 	hook.Run("ScoreboardHide")
 	if session.active then
-		gui.EnableScreenClicker(session.menuFocus and true or false) --some scoreboards turn it off, menus need it
+		session.cursorFunctions.EnableScreenClicker(session.menuFocus and true or false) --some scoreboards turn it off, menus need it
 	end
 end
 

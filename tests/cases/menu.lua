@@ -1047,3 +1047,34 @@ test("noclip: flies where the head looks, the hand points or the weapon points, 
 	s.MenuOpen("controls") eq(table.concat(built, " "), "controls", "the settings are shown first") s.MenuClose() s.BuildMenuItems = build
 	H.stopVR(a) eq(env.GAMEMODE.CreateMove, keyboard, "the gamemode is as before")
 end)
+
+test("experimental windows: a window that only turns the cursor on is shown, other panels are not", { baseline = "new setting" }, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	local env, s = a.env, session(a)
+	local children = {} rawset(env.vgui.GetWorldPanel(), "GetChildren", function() return children end)
+	local function panel(x, y, wide, tall)
+		local p = env.vgui.Create("DFrame") local visible = true
+		for k, v in pairs { IsVisible = function() return visible and p:IsValid() end, SetVisible = function(_, v) visible = v end, IsMouseInputEnabled = function() return true end,
+			GetPos = function() return x, y end, SetPos = function(_, nx, ny) x, y = nx, ny end, GetSize = function() return wide, tall end, GetWide = function() return wide end, GetTall = function() return tall end,
+			LocalToScreen = function() return x, y end } do rawset(p, k, v) end
+		children[#children + 1] = p return p
+	end
+	local function shows(p) for _, m in pairs(s.menus) do if m.panel == p then return m end end end
+	local hud = panel(0, 0, 300, 100)
+	H.startVR(a) H.settle(w)
+	local off = panel(0, 0, 400, 300) env.gui.EnableScreenClicker(true) w:step(5) eq(shows(off), nil, "off by default") off:Remove() table.remove(children)
+	env.RunConsoleCommand("vrmod_experimental_windows", "1") w:step(5)
+	local tiny, shop = panel(0, 0, 10, 10), panel(1200, 700, 900, 600)
+	w:step(5) eq(shows(shop), nil, "nothing has turned the cursor on")
+	env.gui.EnableScreenClicker(true) w:step(5)
+	ok(shows(shop), "the window") eq(shows(hud), nil, "was there before") eq(shows(tiny), nil, "too small")
+	local x, y = shop:GetPos() eq(x, 466) eq(y, 168, "inside the picture")
+	local n = env.table.Count(s.menus) env.gui.EnableScreenClicker(true) w:step(5) eq(env.table.Count(s.menus), n, "only once")
+	shop:SetPos(500, 900) w:step(2) eq(select(2, shop:GetPos()), 168, "slides in further than the picture")
+	env.gui.EnableScreenClicker(false) shop:SetPos(500, 900) w:step(2) eq(select(2, shop:GetPos()), 900, "may slide out")
+	shop:SetVisible(false) env.gui.EnableScreenClicker(false) w:step(40) eq(shows(shop), nil, "closes when hidden")
+	shop:SetVisible(true) env.gui.EnableScreenClicker(true) w:step(5) ok(shows(shop), "opens again")
+	env.gui.EnableScreenClicker(false) local cursor env.vrmod.state.session.cursorFunctions.EnableScreenClicker = function(on) cursor = on end
+	H.stopVR(a) w:step(5) eq(shows(shop), nil, "after exit") eq(cursor or false, false, "the cursor stays off when it was off")
+	env.gui.EnableScreenClicker(true) w:step(5) eq(shows(shop), nil, "not outside of vr")
+end)
