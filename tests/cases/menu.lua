@@ -834,6 +834,8 @@ end)
 
 test("noclip: flies where the head looks, the hand points or the weapon points, the view stays on the weapon", new, function(t)
 	local w = t:world() local a = H.players(w, "alice")
+	a.env.GAMEMODE = a.env.GAMEMODE or {} -- one that only knows the keyboard
+	local keyboard = function(_, cmd) cmd:SetForwardMove(0) cmd:SetSideMove(0) cmd:SetUpMove(0) end a.env.GAMEMODE.CreateMove = keyboard
 	H.startVR(a) H.settle(w)
 	local env, s = a.env, session(a)
 	local P, E = env.FindMetaTable("Player"), env.FindMetaTable("Entity") P.GetWalkSpeed = function() return 200 end P.GetRunSpeed = function() return 400 end P.GetMaxSpeed = function() return 200 end
@@ -842,7 +844,9 @@ test("noclip: flies where the head looks, the hand points or the weapon points, 
 	local function fly(x, y) --what noclip makes of the command
 		local b, f, r, u, view = 0, 0, 0, 0, nil
 		s.input.vector2_walkdirection = env.Vector(x, y, 0)
-		move({ GetButtons = function() return b end, SetButtons = function(_, n) b = n end, SetForwardMove = function(_, n) f = n end, SetSideMove = function(_, n) r = n end, SetUpMove = function(_, n) u = n end, SetViewAngles = function(_, n) view = n end })
+		local cmd = { GetButtons = function() return b end, SetButtons = function(_, n) b = n end, SetForwardMove = function(_, n) f = n end, SetSideMove = function(_, n) r = n end, SetUpMove = function(_, n) u = n end, SetViewAngles = function(_, n) view = n end }
+		move(cmd)
+		env.GAMEMODE:CreateMove(cmd)
 		return view:Forward() * f + view:Right() * r + env.Vector(0, 0, u), view, bit.band(b, env.IN_SPEED) ~= 0
 	end
 	local function near(got, want, text) ok((got - want):Length() < 2, text .. ": " .. tostring(got) .. " instead of " .. tostring(want)) end
@@ -860,4 +864,5 @@ test("noclip: flies where the head looks, the hand points or the weapon points, 
 	eq(s.menuPageItems.vrmod_noclip_direction.page, "controls") eq(s.menuPageItems.vrmod_smoothturn.page, "controls")
 	local built, build = {}, s.BuildMenuItems s.BuildMenuItems = function(_, page) built[#built + 1] = page end
 	s.MenuOpen("controls") eq(table.concat(built, " "), "controls", "the settings are shown first") s.MenuClose() s.BuildMenuItems = build
+	H.stopVR(a) eq(env.GAMEMODE.CreateMove, keyboard, "the gamemode is as before")
 end)

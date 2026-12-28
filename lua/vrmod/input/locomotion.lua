@@ -48,6 +48,36 @@ local function NoclipMove(vec, viewAngles)
 end
 local upVec = Vector(0,0,1)
 
+--The gamemode runs after the hooks of CreateMove, and some gamemodes set the movement in noclip again from the keys of
+--the keyboard (sandbox_modded with cl_noclip_legacy 1). So in vr the movement is set once more after it.
+local noclipForward, noclipSide, noclipUp
+local wrapped, wrapper, original
+
+local function UnwrapGamemode()
+	if wrapped and rawget(wrapped, "CreateMove") == wrapper then
+		wrapped.CreateMove = original
+	end
+	wrapped, wrapper, original = nil, nil, nil
+end
+
+local function WrapGamemode()
+	UnwrapGamemode()
+	local gm = GAMEMODE
+	if not gm or not gm.CreateMove then return end
+	local inner = gm.CreateMove
+	wrapped, original = gm, rawget(gm, "CreateMove")
+	wrapper = function(self, cmd, ...)
+		local result = inner(self, cmd, ...)
+		if noclipForward then
+			cmd:SetForwardMove(noclipForward)
+			cmd:SetSideMove(noclipSide)
+			cmd:SetUpMove(noclipUp)
+		end
+		return result
+	end
+	gm.CreateMove = wrapper
+end
+
 local function start()
 	running = true
 	local followVec = zeroVec
@@ -106,6 +136,7 @@ local function start()
 	end)
 	
 	hook.Add("CreateMove","vrmod_locomotion",function(cmd)
+		noclipForward = nil
 		if not session.threePoints then return end
 		local ply = LocalPlayer()
 		--vehicle behaviour
@@ -148,6 +179,7 @@ local function start()
 			cmd:SetForwardMove(forward)
 			cmd:SetSideMove(side)
 			cmd:SetUpMove(up)
+			noclipForward, noclipSide, noclipUp = forward, side, up
 			return
 		end
 		--
@@ -173,6 +205,8 @@ local function start()
 		cmd:SetSideMove( -walkDirViewAngRelative.y )
 	end)
 	
+	WrapGamemode()
+	
 	--
 	concommand.Add("vrmod_debuglocomotion", function( ply, cmd, args )
 		hook[args[1] == "1" and "Add" or "Remove"]("PostDrawTranslucentRenderables","vrmod_playspaceviz",function(depth, sky)
@@ -193,6 +227,7 @@ end
 local function stop()
 	running = false
 	hook.Remove("CreateMove","vrmod_locomotion")
+	UnwrapGamemode()
 	hook.Remove("PreRender","vrmod_locomotion")
 	--
 	vrmod.RemoveInGameMenuItem("Reset Vehicle View")
