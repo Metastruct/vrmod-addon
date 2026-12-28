@@ -249,12 +249,55 @@ if CLIENT then
 	end
 	
 	--The game window is usually not focused in vr. The game then limits itself to 20 fps (fps_max_nofocus,
-	--engine_no_focus_sleep in older versions) and addons may not change that, so the module has to.
-	local oldUnfocusedLimit
-	local function liftUnfocusedLimit()
-		if VRMOD_SetUnfocusedFpsLimit then
-			oldUnfocusedLimit = VRMOD_SetUnfocusedFpsLimit(0)
+	--engine_no_focus_sleep in older versions), and to 150 otherwise (fps_max). Addons may not change that, so the module
+	--has to. Both get the value of vrmod_fps_limit (0 is no limit) until vr ends, vrmod_fps_override 0 leaves them alone.
+	--The game saves these settings, so the old values are also in a file, in case it crashes or quits in vr.
+	local fpsFile = "vrmod/vrmod_fps_limits.txt"
+	local fpsSetters = { fps_max_nofocus = "VRMOD_SetUnfocusedFpsLimit", fps_max = "VRMOD_SetFpsLimit" }
+	local oldFpsLimits = {}
+	local function setFpsLimits(limit)
+		for name,setter in pairs(fpsSetters) do
+			local old = _G[setter] and _G[setter](limit)
+			if old and not oldFpsLimits[name] then
+				oldFpsLimits[name] = old
+			end
 		end
+		if next(oldFpsLimits) then
+			file.Write(fpsFile, util.TableToJSON(oldFpsLimits))
+		end
+	end
+	local function restoreFpsLimits()
+		for name,old in pairs(oldFpsLimits) do
+			if _G[fpsSetters[name]] then
+				_G[fpsSetters[name]](old)
+			end
+		end
+		oldFpsLimits = {}
+		file.Delete(fpsFile)
+	end
+	if moduleLoaded and file.Exists(fpsFile, "DATA") then
+		for name,old in pairs(util.JSONToTable(file.Read(fpsFile, "DATA") or "") or {}) do
+			if fpsSetters[name] and tonumber(old) then
+				oldFpsLimits[name] = tonumber(old)
+			end
+		end
+		restoreFpsLimits()
+	end
+	local function applyFpsLimits()
+		if convars.vrmod_fps_override:GetBool() then
+			setFpsLimits(math.max(convars.vrmod_fps_limit:GetInt(), 0))
+		elseif next(oldFpsLimits) then
+			restoreFpsLimits()
+		end
+	end
+	local function fpsSettingChanged()
+		if session.active then applyFpsLimits() end
+	end
+	vrmod.AddCallbackedConvar("vrmod_fps_override", nil, "1", nil, nil, nil, nil, nil, fpsSettingChanged)
+	vrmod.AddCallbackedConvar("vrmod_fps_limit", nil, "0", nil, nil, 0, 500, nil, fpsSettingChanged)
+	
+	local function liftFpsLimits()
+		applyFpsLimits()
 		--anything below the refresh rate of the headset makes the picture stutter
 		for _, name in ipairs({"fps_max_nofocus", "fps_max", "engine_no_focus_sleep"}) do
 			local cv = GetConVar(name)
@@ -269,13 +312,6 @@ if CLIENT then
 			end
 		end
 	end
-	local function restoreUnfocusedLimit()
-		if oldUnfocusedLimit then
-			VRMOD_SetUnfocusedFpsLimit(oldUnfocusedLimit)
-			oldUnfocusedLimit = nil
-		end
-	end
-	
 	local function pow2ceil(x)
 		return math.pow(2, math.ceil(math.log(x,2)))
 	end
@@ -414,7 +450,7 @@ if CLIENT then
 		--it from the thread that draws. Modules that can't do that (Windows, older versions) need it off.
 		local threaded = VRMOD_SetThreadedFrames and VRMOD_SetThreadedFrames(convars.vrmod_multicore:GetBool()) or false
 		overrideConvar("gmod_mcore_test", threaded and "1" or "0")
-		liftUnfocusedLimit()
+		liftFpsLimits()
 		overrideConvar("pac_suppress_frames", "0")
 		overrideConvar("pac_override_fov", "1")
 		
@@ -688,7 +724,7 @@ if CLIENT then
 		if not session.active then return end
 		
 		restoreConvarOverrides()
-		restoreUnfocusedLimit()
+		if next(oldFpsLimits) then restoreFpsLimits() end
 		
 		VRUtilMenuClose()
 		

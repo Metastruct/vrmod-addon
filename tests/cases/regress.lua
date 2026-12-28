@@ -339,3 +339,17 @@ test("floating hands: full body tracking shows the body instead, and the hands r
 	ok(not hands or hands:GetNoDraw(), "hands stay hidden after respawn")
 	H.stopVR(a) eq(env.LocalPlayer().RenderOverride, nil)
 end)
+
+test("fps limits: lifted in vr by the module, set back after it", { baseline = "only fps_max_nofocus, on linux" }, function(t)
+	local w = t:world() local a = H.players(w, "alice")
+	local env, now = a.env, { fps_max = 150, fps_max_nofocus = 20 }
+	env.VRMOD_SetFpsLimit = function(n) local old = now.fps_max now.fps_max = n return old end
+	env.VRMOD_SetUnfocusedFpsLimit = function(n) local old = now.fps_max_nofocus now.fps_max_nofocus = n return old end
+	local function is(x, y, what) eq(now.fps_max, x, what) eq(now.fps_max_nofocus, y, what) end
+	local function saved() return env.file.Read("vrmod/vrmod_fps_limits.txt", "DATA") end
+	H.startVR(a) H.settle(w) is(0, 0, "no limit") ok(saved(), "kept for a crash")
+	env.RunConsoleCommand("vrmod_fps_limit", "120") w:step(2) is(120, 120, "changed in vr")
+	env.RunConsoleCommand("vrmod_fps_override", "0") w:step(2) is(150, 20, "switched off") eq(saved(), nil)
+	env.RunConsoleCommand("vrmod_fps_override", "1") w:step(2) is(120, 120, "and on")
+	H.stopVR(a) is(150, 20, "after vr") eq(saved(), nil)
+end)
