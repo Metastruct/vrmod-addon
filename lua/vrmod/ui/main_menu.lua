@@ -234,6 +234,8 @@ local function BuildItems(parent, pageId)
 	end
 end
 
+session.BuildMenuItems = BuildItems --for pages with their own build that also show their items
+
 local function ShowPage(id)
 	local page = session.menuPages[id]
 	if not page then

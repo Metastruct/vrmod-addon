@@ -857,5 +857,7 @@ test("noclip: flies where the head looks, the hand points or the weapon points, 
 		env.RunConsoleCommand("vrmod_noclip_direction", "1") w:step(2) s.tracking.hmd.ang = head s.tracking.pose_lefthand.ang = hand s.viewModelMuzzle = { Ang = aim, Pos = env.Vector() } near(fly(0, 1), hand:Forward() * 400, "left hand")
 		env.RunConsoleCommand("vrmod_noclip_direction", "2") w:step(2) s.tracking.hmd.ang = head s.viewModelMuzzle = { Ang = aim, Pos = env.Vector() } near(fly(0, 1), aim:Forward() * 400, "weapon")
 	end
-	eq(s.menuPages.movement.title, "Movement") eq(s.menuPageItems.vrmod_noclip_direction.page, "movement") eq(s.menuPageItems.vrmod_smoothturn.page, "movement")
+	eq(s.menuPageItems.vrmod_noclip_direction.page, "controls") eq(s.menuPageItems.vrmod_smoothturn.page, "controls")
+	local built, build = {}, s.BuildMenuItems s.BuildMenuItems = function(_, page) built[#built + 1] = page end
+	s.MenuOpen("controls") eq(table.concat(built, " "), "controls", "the settings are shown first") s.MenuClose() s.BuildMenuItems = build
 end)

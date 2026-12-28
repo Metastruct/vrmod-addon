@@ -1,7 +1,8 @@
 if SERVER then return end
 
---The "Controls" page of the main menu. It is made from the default bindings of the controllers in use,
---so it stays right when those are changed.
+--The "Controls" page of the main menu: the settings for moving (see pages/settings_page.lua, and menu items of other
+--addons with page = "controls"), and what the buttons do. That is made from the default bindings of the controllers in
+--use, so it stays right when those are changed.
 
 local session = vrmod.state.session
 
@@ -79,7 +80,7 @@ function vrmod.GetBindingHelp(controllerType, set)
 end
 
 local colRow, colPressed, colText, colDim = Color(44,48,59,255), Color(45,125,220,255), Color(240,242,247,255), Color(160,168,184,255)
-local set = "main"
+local set = "settings" --or an action set, to show its buttons
 
 local function Pressed(row)
 	for action in pairs(row.actions) do
@@ -91,7 +92,6 @@ end
 
 vrmod.AddMenuPage("controls", { title = "Controls", icon = "icon16/controller.png", order = 800, build = function(parent)
 	local controllerType = ControllerType()
-	local help = vrmod.GetBindingHelp(controllerType, set)
 	
 	local top = vgui.Create("DPanel", parent)
 	top:Dock(TOP)
@@ -99,7 +99,7 @@ vrmod.AddMenuPage("controls", { title = "Controls", icon = "icon16/controller.pn
 	function top:Paint(w, h)
 		draw.SimpleText(types[controllerType][1], "vrmod_menu_text", 2, h/2, colText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
-	for _,v in ipairs({ {"driving","In vehicle"}, {"main","On foot"} }) do
+	for _,v in ipairs({ {"driving","In vehicle"}, {"main","On foot"}, {"settings","Settings"} }) do
 		local tab = vgui.Create("DButton", top)
 		tab:SetText("")
 		tab:Dock(RIGHT)
@@ -116,6 +116,12 @@ vrmod.AddMenuPage("controls", { title = "Controls", icon = "icon16/controller.pn
 		end
 	end
 	
+	if set == "settings" then
+		session.BuildMenuItems(parent, "controls")
+		return
+	end
+	
+	local help = vrmod.GetBindingHelp(controllerType, set)
 	local list = vgui.Create("DPanel", parent)
 	list:Dock(FILL)
 	function list:Paint(w, h)

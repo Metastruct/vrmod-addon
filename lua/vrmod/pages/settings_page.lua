@@ -194,15 +194,14 @@ Add("vrmod_reset", { group = "More", keepOpen = true, icon = "icon16/arrow_undo.
 	end,
 })
 
---the movement page
+--on the controls page, next to what the buttons do (ui/controls_page.lua)
 
-page = "movement"
-vrmod.AddMenuPage(page, { title = "Movement", icon = "icon16/arrow_out.png", order = 810 })
+page = "controls"
 
 Toggle("vrmod_controlleroriented", "Walk where the hand points", "Direction")
 Choice("vrmod_noclip_direction", "Noclip", "Direction", 0, { "head", "left hand", "weapon" })
 
-Toggle("vrmod_analogwalk", "Stick sets speed up to running", "Walking")
+Toggle("vrmod_analogwalk", "Stick sets the speed", "Walking")
 Slider("vrmod_crouchthreshold", "Crouch below this height", "Walking", 10, 70, 1)
 
 Toggle("vrmod_smoothturn", "Smooth turning", "Turning")
