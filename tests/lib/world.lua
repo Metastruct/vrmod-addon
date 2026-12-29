@@ -321,7 +321,8 @@ local function makeMetas(realm)
 		local m = newBones(data(self)) return m and m.index[n]
 	end
 	local function boneArg(i, fn) if type(i) ~= "number" then error("bad argument #1 to '" .. fn .. "' (number expected, got " .. type(i) .. ")", 3) end end
-	function E:GetBoneName(i) boneArg(i, "GetBoneName") local m = newBones(data(self)) local b = m and m.bones[i + 1] return b and b.name or "__INVALIDBONE__" end
+	-- a clientside model that was just made has its bones, but no names for them until the first SetupBones, as in the game
+	function E:GetBoneName(i) boneArg(i, "GetBoneName") local d = data(self) local m = newBones(d) if d.clientside and not d.bones then return "__INVALIDBONE__" end local b = m and m.bones[i + 1] return b and b.name or "__INVALIDBONE__" end
 	function E:GetBoneParent(i) boneArg(i, "GetBoneParent") local m = newBones(data(self)) local b = m and m.bones[i + 1] return b and b.parent or -1 end
 	function E:GetChildBones(i)
 		boneArg(i, "GetChildBones")

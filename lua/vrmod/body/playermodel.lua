@@ -39,6 +39,7 @@ if CLIENT then
 		if not skeletons[model] then
 			local ent = ClientsideModel(model)
 			if not IsValid(ent) then return "" end
+			ent:SetupBones() --before this a model that was just loaded has the right number of bones, but no names
 			skeletons[model] = BoneNames(ent)
 			ent:Remove()
 		end

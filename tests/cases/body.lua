@@ -220,6 +220,25 @@ test("full body: follows a model that is changed on the clients only, and keeps 
 end)
 
 for _, full in ipairs { false, true } do
+test("the VR body follows a model of the clients that was already worn when the server sent its own, " .. (full and "full body" or "standard"), { baseline = "new: the model is watched" }, function(t)
+	local w, a, b
+	if full then w, a, b = fbt(t, "models/player/kleiner.mdl")
+	else w = t:world() a, b = w:connect("alice", { model = "models/player/kleiner.mdl" }), w:connect("bob", { pos = V(100, 0, 0) }) w:step(150) H.startVR(a) H.settle(w) end
+	local other = "models/player/group01/male_01.mdl"
+	for _, r in ipairs { a, b } do -- GetModel() is no help here, only the bones tell which one is worn
+		local e = r:ent(a.ed) e:SetModel(other) e.vrmod_pm, e.vrmod_pm_before = "models/player/kleiner.mdl", other
+	end
+	H.settle(w)
+	for _, r in ipairs { a, b } do
+		eq(r.env.vrmod.state.session.GetPlayerModel(r:ent(a.ed)), other, r.name)
+		eq(r.env.vrmod.state.Cache(full and "fbt" or "character")[r:ent(a.ed)].modelName, other, r.name)
+		near(H.bone(r, a.ed, "lhand"), (a.env.vrmod.GetLeftHandPos()), 1, "left hand " .. r.name) near(H.bone(r, a.ed, "rhand"), (a.env.vrmod.GetRightHandPos()), 1, "right hand " .. r.name)
+	end
+	H.stopVR(a)
+end)
+end
+
+for _, full in ipairs { false, true } do
 test("own head: bones attached to it are hidden too, " .. (full and "full body" or "standard"), { baseline = "new: only the head bone was hidden" }, function(t)
 	local w, a, b
 	if full then w, a, b = fbt(t, "models/player/ears.mdl")
