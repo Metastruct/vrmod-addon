@@ -1,1 +1,96 @@
-# vrmod-addon
+# VRMod
+
+[![Report a problem](https://img.shields.io/badge/Report_a_problem-d73a4a?style=for-the-badge&logo=github)](https://github.com/Metastruct/vrmod-addon/issues/new)
+[![All issues](https://img.shields.io/badge/All_issues-444444?style=for-the-badge&logo=github)](https://github.com/Metastruct/vrmod-addon/issues)
+[![Get the module](https://img.shields.io/badge/Get_the_module-1f6feb?style=for-the-badge&logo=github)](https://github.com/Metastruct/vrmod#download)
+
+Virtual reality for Garry's Mod, with full body tracking. This is Metastruct's version of the original VRMod.
+
+> [!WARNING]
+> **Experimental, and mostly written by AI.** The changes since December 2026 were written with Claude (Anthropic) and directed and
+> tried out in the headset by a person. Nobody has reviewed all of the code. Expect bugs, and please report them.
+
+## Installing
+
+1. **The binary module:** it is in its own repository, **[Metastruct/vrmod](https://github.com/Metastruct/vrmod)**.
+   Every player who wants to use VR needs it, and the 64-bit game (beta branch `x86-64` in Steam). The 32-bit game is not supported.
+   The addon also runs with the older VRMod modules from version 20 on, but without the things marked with * below.
+2. **This addon:** put it into `garrysmod/addons/vrmod-addon`, on the server too. Don't use it together with another VRMod.
+3. Start SteamVR (or Monado on Linux), join a game and enter `vrmod_start` in the console.
+
+## Who made it
+
+- **Catse** made the original [VRMod](https://steamcommunity.com/sharedfiles/filedetails/?id=1678408548).
+- **DEXTER** fixed an exploit with doors, and **Earu** helped to look for a bug.
+- **Metastruct** made the changes below.
+- The module has its own list of [who made it](https://github.com/Metastruct/vrmod#who-made-it).
+
+## Our changes
+
+### Windows and Linux
+
+**Menus**
+- New main menu with nearly all settings, that can be moved with the grip
+- New quick menu while the menu button is held: move the hand towards noclip, undo, your favourite weapons and more, then let go
+- Keyboard for every text field, and a number pad
+- Weapons in columns in front of the hand
+- New chat messages appear above the left hand, kill feed, notices and tooltips above the right hand
+- Microphone button: tap to switch the microphone, hold for the scoreboard, tap twice for the chat.
+  Vive wands and Windows Mixed Reality have no default button for it
+- Own speech bubble that shows how loud you are, off by default *
+- Object menu for props, and spawning with the tool gun
+
+**Body**
+- Full body calibration with spoken help, that can be cancelled and finds out which tracker is where
+- The body follows player models that change while in VR, for example with Outfitter
+- Ears, hats and other parts of the player model's own head are no longer in front of the eyes
+- Guided height adjustment, and a mirror that can be placed anywhere
+
+**Hands and movement**
+- Easier grabbing, with vibration when something can be picked up
+- Physics gun: the stick moves the object, the grip freezes it
+- The stick sets the speed from walking to running, or automatic sprint
+- Noclip flies where you look
+- Others see the teleport beam, and servers can also allow teleporting for players without noclip (hook `CanPlayerTeleport`)
+- Walking goes on while the SteamVR menu is open *
+- New default bindings. With our module they are separate from the ones for normal Garry's Mod, so that old changed bindings don't hide them *
+
+**For servers and developers**
+- Most of the new menus and displays have hooks to change or replace them, and many can be turned off in the settings
+- Other addons can now also add whole pages, switches and sliders to the main menu, and items to the quick menu.
+  `vrmod.AddInGameMenuItem` still works
+- State is kept for each player entity. `g_VR` still works for old addons
+- Tests that run without the game: `luajit tests/run.lua`
+
+**Picture, sound and performance**
+- The headset keeps its picture when the game window loses focus
+- Sounds of chatsounds come from the right direction
+- Less work for every VR player that is visible
+- A page with the performance settings, and frame rate limits for VR *
+
+### Windows
+
+- The number pad presses real keys in the game *
+- The 20 fps limit when the game window is not focused can be turned off on the performance page *
+
+### Linux
+
+- Multicore rendering *
+- No 20 fps limit when the game window is not focused *
+- Works with Monado and xrizer, without SteamVR. Body trackers need our module there, and their roles must have been set in SteamVR once *
+- Buttons that xrizer lets go without telling are noticed
+
+\* needs our [module](https://github.com/Metastruct/vrmod)
+
+### What was tested
+
+Mostly on Linux with a Valve Index and three trackers. On Windows only a little. There are bindings for other headsets such as the Quest,
+but we have hardly tried them.
+
+Known problem on Linux: with SteamVR the game can get slower and slower. Monado with xrizer does not have this.
+
+What is still open is in [TODO.md](TODO.md) and in the [issues](https://github.com/Metastruct/vrmod-addon/issues).
+
+## Licence
+
+BSD-3-Clause, see [LICENSE](LICENSE).
