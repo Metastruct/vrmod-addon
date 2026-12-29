@@ -71,16 +71,23 @@ if CLIENT then
 		return file.Exists("lua/bin/gmcl_vrmod_win32.dll","GAME")
 	end
 	
+	local moduleAddress = "github.com/Metastruct/vrmod"
+	
+	--why vr can't start, or nil. The second value is an address if the player has to get the module there
 	function vrmod.GetStartupError()
-		local error = nil
+		local error, address = nil, nil
 		if session.moduleVersion == 0 then
 			if not vrmod.IsModuleInstalled() then
-				error = "Module not installed. Read the workshop description for instructions.\n"
+				error = "The VRMod module is not installed.\n\n"
+				if jit.arch == "x86" then
+					error = error.."It needs the 64-bit game: choose the beta branch x86-64 in Steam first.\n\n"
+				end
+				error, address = error.."Get it at\n"..moduleAddress.."\n", "https://"..moduleAddress
 			else
 				error = "Failed to load module\n"..(session.moduleError or "")
 			end
 		elseif session.moduleVersion < requiredModuleVersion then
-			error = "Module update required.\nRun the module installer to update.\nIf you don't have the installer anymore you can re-download it from the workshop description.\n\nInstalled: v"..session.moduleVersion.."\nRequired: v"..requiredModuleVersion
+			error, address = "The VRMod module is too old.\n\nGet the new one at\n"..moduleAddress.."\n\nInstalled: v"..session.moduleVersion.."\nRequired: v"..requiredModuleVersion, "https://"..moduleAddress
 		elseif session.active then
 			error = "Already running"
 		elseif session.moduleVersion > latestModuleVersion then
@@ -88,7 +95,7 @@ if CLIENT then
 		elseif VRMOD_IsHMDPresent and not VRMOD_IsHMDPresent() then
 			error = "VR headset not detected\n"
 		end
-		return error
+		return error, address
 	end
 	
 	function vrmod.GetModuleVersion()

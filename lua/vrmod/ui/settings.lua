@@ -37,17 +37,26 @@ local function OpenMenu()
 	frame:MakePopup()
 	frame:Center()
 	
-	local error = vrmod.GetStartupError()
+	local error, address = vrmod.GetStartupError()
 	
 	if error and error ~= "Already running" then
 		local tmp = vgui.Create("DLabel", frame)
 		tmp:SetText(error)
 		tmp:SetWrap(true)
-		tmp:SetSize(250,100)
+		tmp:SetSize(340,100)
 		tmp:SetAutoStretchVertical(true)
 		tmp:SetFont("vrmod_Trebuchet24") --default Trebuchet24 causes this text to not show up on some systems for some reason (even though it works elsewhere...)
 		function tmp:PerformLayout()
 			tmp:Center()
+		end
+		if address then
+			local button = vgui.Create("DButton", frame)
+			button:SetText("Open the download page")
+			button:Dock(BOTTOM)
+			button:SetTall(32)
+			function button:DoClick()
+				gui.OpenURL(address)
+			end
 		end
 		return frame
 	end

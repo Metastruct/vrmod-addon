@@ -799,6 +799,7 @@ function W:newRealm(name, ed)
 		Remove = function(id) timers[id] = nil end,
 		Destroy = function(id) timers[id] = nil end,
 		Exists = function(id) return timers[id] ~= nil end,
+		RepsLeft = function(id) local x = timers[id] return not x and 0 or x.reps > 0 and x.reps or -1 end, -- the last run counts as 0, like in the game
 		Adjust = function(id, d, n, fn) local x = timers[id] if x then x.delay, x.reps, x.fn = d, n or x.reps, fn or x.fn x.next = world.time + d end end,
 		Start = noop, Stop = noop,
 	}

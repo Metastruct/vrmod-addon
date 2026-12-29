@@ -44,7 +44,14 @@ test("load: client without the binary module", function(t)
 	local w = t:world { noModule = true }
 	local c = w:connect("alice")
 	w:step(150)
-	ok(c.env.vrmod.GetStartupError(), "expected a startup error")
+	local err, address = c.env.vrmod.GetStartupError()
+	ok(string.find(err, "github.com/Metastruct/vrmod", 1, true), "the message doesn't say where the module is")
+	eq(address, "https://github.com/Metastruct/vrmod")
+	ok(not string.find(err, "64-bit", 1, true), "this is the 64-bit game already")
+	c.env.jit = setmetatable({ arch = "x86" }, { __index = jit })
+	ok(string.find(c.env.vrmod.GetStartupError(), "64-bit", 1, true), "the 32-bit game needs a hint")
+	c.env.jit = jit
+	c.env.RunConsoleCommand("vrmod") w:step(20) --the window with the message
 	c.env.RunConsoleCommand("vrmod_start") w:step(20)
 	eq(c.env.vrmod.IsPlayerInVR(), false)
 end)
