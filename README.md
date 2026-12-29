@@ -23,6 +23,11 @@ It is not on the Steam Workshop. For now it is maintained for Metastruct, and ot
 2. **This addon:** put it into `garrysmod/addons/vrmod-addon`, on the server too. Don't use it together with another VRMod.
 3. Start SteamVR (or Monado on Linux), join a game and enter `vrmod_start` in the console.
 
+> [!TIP]
+> **On Linux, use [Monado](https://vronlinux.org/docs/fossvr/monado/) instead of SteamVR for the lowest lag.** It is a free replacement for SteamVR, and [xrizer](https://vronlinux.org/docs/fossvr/xrizer/) lets
+> Garry's Mod run on it. With our Valve Index, turning the head lagged noticeably in SteamVR and not in Monado.
+> The guide [on vronlinux.org](https://vronlinux.org/docs/fossvr/) explains how to set it up and which headsets work.
+
 ## Controls
 
 **[Controls and menus](CONTROLS.md)** explains the buttons for Valve Index and Quest, the menus, and what tapping twice and holding do.
