@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 470" role="img" aria-labelledby="t d" font-family="Segoe UI, Roboto, Noto Sans, Helvetica, Arial, sans-serif">
+<title id="t">The quick menu</title>
+<desc id="d">Up: spawn menu. Down: noclip. Left: undo. Right: context menu. Forward: object menu. Back: weapons</desc>
+<rect width="1080" height="470" rx="16" fill="#171a21"/>
+<text x="540" y="38" font-size="24" fill="#f0f2f7" font-weight="700" text-anchor="middle">Quick menu: hold B, move the hand, let go</text>
+<line x1="540" y1="250" x2="540" y2="115" stroke="#4fc3f7" stroke-width="5" stroke-linecap="round"/>
+<rect x="435" y="84" width="210" height="62" rx="12" fill="#222733" stroke="#4fc3f7" stroke-width="2"/>
+<text x="540" y="108" font-size="13.5" fill="#4fc3f7" font-weight="700" text-anchor="middle">UP</text>
+<text x="540" y="132" font-size="18" fill="#f0f2f7" font-weight="700" text-anchor="middle">Spawn menu</text>
+<line x1="540" y1="250" x2="540" y2="385" stroke="#4fc3f7" stroke-width="5" stroke-linecap="round"/>
+<rect x="435" y="354" width="210" height="62" rx="12" fill="#222733" stroke="#4fc3f7" stroke-width="2"/>
+<text x="540" y="378" font-size="13.5" fill="#4fc3f7" font-weight="700" text-anchor="middle">DOWN</text>
+<text x="540" y="402" font-size="18" fill="#f0f2f7" font-weight="700" text-anchor="middle">Noclip</text>
+<line x1="540" y1="250" x2="290" y2="250" stroke="#81c784" stroke-width="5" stroke-linecap="round"/>
+<rect x="185" y="219" width="210" height="62" rx="12" fill="#222733" stroke="#81c784" stroke-width="2"/>
+<text x="290" y="243" font-size="13.5" fill="#81c784" font-weight="700" text-anchor="middle">LEFT</text>
+<text x="290" y="267" font-size="18" fill="#f0f2f7" font-weight="700" text-anchor="middle">Undo</text>
+<line x1="540" y1="250" x2="790" y2="250" stroke="#81c784" stroke-width="5" stroke-linecap="round"/>
+<rect x="685" y="219" width="210" height="62" rx="12" fill="#222733" stroke="#81c784" stroke-width="2"/>
+<text x="790" y="243" font-size="13.5" fill="#81c784" font-weight="700" text-anchor="middle">RIGHT</text>
+<text x="790" y="267" font-size="18" fill="#f0f2f7" font-weight="700" text-anchor="middle">Context menu</text>
+<line x1="540" y1="250" x2="755" y2="138" stroke="#ffd54f" stroke-width="5" stroke-linecap="round"/>
+<rect x="650" y="107" width="210" height="62" rx="12" fill="#222733" stroke="#ffd54f" stroke-width="2"/>
+<text x="755" y="131" font-size="13.5" fill="#ffd54f" font-weight="700" text-anchor="middle">FORWARD, away from you</text>
+<text x="755" y="155" font-size="18" fill="#f0f2f7" font-weight="700" text-anchor="middle">Object menu *</text>
+<line x1="540" y1="250" x2="325" y2="362" stroke="#f48fb1" stroke-width="5" stroke-linecap="round"/>
+<rect x="220" y="331" width="210" height="62" rx="12" fill="#222733" stroke="#f48fb1" stroke-width="2"/>
+<text x="325" y="355" font-size="13.5" fill="#f48fb1" font-weight="700" text-anchor="middle">BACK, towards you</text>
+<text x="325" y="379" font-size="18" fill="#f0f2f7" font-weight="700" text-anchor="middle">Weapons ...</text>
+<circle cx="540" cy="250" r="17" fill="#f0f2f7"/>
+<text x="556" y="292" font-size="14" fill="#a9b3c7" font-weight="400" text-anchor="start">let go here: nothing</text>
+<text x="540" y="436" font-size="15" fill="#a9b3c7" font-weight="400" text-anchor="middle">* only while you point at an object that has a menu</text>
+<text x="540" y="457" font-size="15" fill="#a9b3c7" font-weight="400" text-anchor="middle">Stay on &quot;Weapons ...&quot; for a moment and your favourite weapons open around the hand</text>
+</svg>

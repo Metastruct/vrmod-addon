@@ -10,6 +10,11 @@ Virtual reality for Garry's Mod, with full body tracking. This is Metastruct's v
 > **Experimental, and mostly written by AI.** The changes since December 2026 were written with Claude (Anthropic) and directed and
 > tried out in the headset by a person. Nobody has reviewed all of the code. Expect bugs, and please report them.
 
+## Why this exists
+
+The [Metastruct](https://metastruct.net) servers use VRMod, so we keep a version that works with them and with the current game.
+It is not on the Steam Workshop. For now it is maintained for Metastruct, and other servers may need changes.
+
 ## Installing
 
 1. **The binary module:** it is in its own repository, **[Metastruct/vrmod](https://github.com/Metastruct/vrmod)**.
@@ -17,6 +22,12 @@ Virtual reality for Garry's Mod, with full body tracking. This is Metastruct's v
    The addon also runs with the older VRMod modules from version 20 on, but without the things marked with * below.
 2. **This addon:** put it into `garrysmod/addons/vrmod-addon`, on the server too. Don't use it together with another VRMod.
 3. Start SteamVR (or Monado on Linux), join a game and enter `vrmod_start` in the console.
+
+## Controls
+
+**[Controls and menus](CONTROLS.md)** explains the buttons for Valve Index and Quest, the menus, and what tapping twice and holding do.
+
+The short version: tap **B** on the right hand for the main menu, hold it for the quick menu.
 
 ## Who made it
 

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 580" role="img" aria-labelledby="t d" font-family="Segoe UI, Roboto, Noto Sans, Helvetica, Arial, sans-serif">
+<title id="t">Quest / Touch, on foot</title>
+<desc id="d">The same as in the tables below the picture</desc>
+<rect width="1080" height="580" rx="16" fill="#171a21"/>
+<text x="540" y="38" font-size="24" fill="#f0f2f7" font-weight="700" text-anchor="middle">Quest / Touch, on foot</text>
+<text x="20" y="68" font-size="15" fill="#a9b3c7" font-weight="700" text-anchor="start">LEFT HAND</text>
+<text x="1060" y="68" font-size="15" fill="#a9b3c7" font-weight="700" text-anchor="end">RIGHT HAND</text>
+<g transform="translate(431 232) scale(.88)">
+<g transform="translate(0 0) scale(1 1)"><path d="M-46 78 C-46 60 50 60 52 78 L40 250 C36 284 -24 284 -30 250 Z" fill="#2c3342" stroke="#4a5268" stroke-width="2"/><path d="M-62 -88 C-40 -112 46 -112 72 -88 C84 -72 84 -56 80 -46 L62 -40 L-54 -40 L-70 -46 C-74 -58 -74 -74 -62 -88 Z" fill="#ff8a65" opacity=".35" stroke="#ff8a65" stroke-width="2"/><rect x="-100" y="-68" width="212" height="152" rx="72" fill="#343c4e" stroke="#4a5268" stroke-width="2"/><rect x="4" y="108" width="40" height="74" rx="18" fill="#f48fb1" opacity=".3" stroke="#f48fb1" stroke-width="2"/></g>
+<circle cx="5" cy="-90" r="13" fill="#ff8a65" stroke="#171a21" stroke-width="2"/><text x="5" y="-84.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">1</text>
+<circle cx="-17.2" cy="-8.6" r="36.55" fill="#4fc3f7" opacity=".3" stroke="#4fc3f7" stroke-width="2"/>
+<circle cx="-17.2" cy="-8.6" r="13" fill="#4fc3f7" stroke="#171a21" stroke-width="2"/><text x="-17.2" y="-3.1" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">2</text>
+<circle cx="36.55" cy="45.15" r="22.4675" fill="#81c784" opacity=".3" stroke="#81c784" stroke-width="2"/>
+<circle cx="36.55" cy="45.15" r="13" fill="#81c784" stroke="#171a21" stroke-width="2"/><text x="36.55" y="50.65" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">3</text>
+<circle cx="70.95" cy="6.45" r="22.4675" fill="#ffd54f" opacity=".3" stroke="#ffd54f" stroke-width="2"/>
+<circle cx="70.95" cy="6.45" r="13" fill="#ffd54f" stroke="#171a21" stroke-width="2"/><text x="70.95" y="11.95" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">4</text>
+<circle cx="24" cy="145" r="13" fill="#f48fb1" stroke="#171a21" stroke-width="2"/><text x="24" y="150.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">5</text>
+</g>
+<g transform="translate(649 232) scale(.88)">
+<g transform="translate(0 0) scale(-1 1)"><path d="M-46 78 C-46 60 50 60 52 78 L40 250 C36 284 -24 284 -30 250 Z" fill="#2c3342" stroke="#4a5268" stroke-width="2"/><path d="M-62 -88 C-40 -112 46 -112 72 -88 C84 -72 84 -56 80 -46 L62 -40 L-54 -40 L-70 -46 C-74 -58 -74 -74 -62 -88 Z" fill="#ff8a65" opacity=".35" stroke="#ff8a65" stroke-width="2"/><rect x="-100" y="-68" width="212" height="152" rx="72" fill="#343c4e" stroke="#4a5268" stroke-width="2"/><rect x="4" y="108" width="40" height="74" rx="18" fill="#f48fb1" opacity=".3" stroke="#f48fb1" stroke-width="2"/></g>
+<circle cx="-5" cy="-90" r="13" fill="#ff8a65" stroke="#171a21" stroke-width="2"/><text x="-5" y="-84.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">1</text>
+<circle cx="17.2" cy="-8.6" r="36.55" fill="#4fc3f7" opacity=".3" stroke="#4fc3f7" stroke-width="2"/>
+<circle cx="17.2" cy="-8.6" r="13" fill="#4fc3f7" stroke="#171a21" stroke-width="2"/><text x="17.2" y="-3.1" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">2</text>
+<circle cx="-36.55" cy="45.15" r="22.4675" fill="#81c784" opacity=".3" stroke="#81c784" stroke-width="2"/>
+<circle cx="-36.55" cy="45.15" r="13" fill="#81c784" stroke="#171a21" stroke-width="2"/><text x="-36.55" y="50.65" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">3</text>
+<circle cx="-70.95" cy="6.45" r="22.4675" fill="#ffd54f" opacity=".3" stroke="#ffd54f" stroke-width="2"/>
+<circle cx="-70.95" cy="6.45" r="13" fill="#ffd54f" stroke="#171a21" stroke-width="2"/><text x="-70.95" y="11.95" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">4</text>
+<circle cx="-24" cy="145" r="13" fill="#f48fb1" stroke="#171a21" stroke-width="2"/><text x="-24" y="150.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">5</text>
+</g>
+<rect x="20" y="84" width="296" height="76" rx="10" fill="#222733"/>
+<circle cx="42" cy="105" r="12" fill="#ff8a65" stroke="#171a21" stroke-width="2"/><text x="42" y="110.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">1</text>
+<text x="62" y="110" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">Trigger</text>
+<text x="62" y="131" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">reload</text>
+<text x="62" y="152" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">in menus: right click</text>
+<rect x="20" y="168" width="296" height="76" rx="10" fill="#222733"/>
+<circle cx="42" cy="189" r="12" fill="#4fc3f7" stroke="#171a21" stroke-width="2"/><text x="42" y="194.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">2</text>
+<text x="62" y="194" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">Stick</text>
+<text x="62" y="215" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">walk, all the way: run</text>
+<text x="62" y="236" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">press: sprint</text>
+<rect x="20" y="252" width="296" height="97" rx="10" fill="#222733"/>
+<circle cx="42" cy="273" r="12" fill="#81c784" stroke="#171a21" stroke-width="2"/><text x="42" y="278.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">3</text>
+<text x="62" y="278" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">X</text>
+<text x="62" y="299" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">tap: microphone on / off</text>
+<text x="62" y="320" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">tap twice: chat</text>
+<text x="62" y="341" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">hold: scoreboard</text>
+<rect x="20" y="357" width="296" height="55" rx="10" fill="#222733"/>
+<circle cx="42" cy="378" r="12" fill="#ffd54f" stroke="#171a21" stroke-width="2"/><text x="42" y="383.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">4</text>
+<text x="62" y="383" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">Y</text>
+<text x="62" y="404" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">hold and aim, let go: teleport</text>
+<rect x="20" y="420" width="296" height="55" rx="10" fill="#222733"/>
+<circle cx="42" cy="441" r="12" fill="#f48fb1" stroke="#171a21" stroke-width="2"/><text x="42" y="446.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">5</text>
+<text x="62" y="446" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">Grip</text>
+<text x="62" y="467" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">pick up, use</text>
+<rect x="764" y="84" width="296" height="76" rx="10" fill="#222733"/>
+<circle cx="786" cy="105" r="12" fill="#ff8a65" stroke="#171a21" stroke-width="2"/><text x="786" y="110.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">1</text>
+<text x="806" y="110" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">Trigger</text>
+<text x="806" y="131" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">fire</text>
+<text x="806" y="152" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">in menus: click</text>
+<rect x="764" y="168" width="296" height="118" rx="10" fill="#222733"/>
+<circle cx="786" cy="189" r="12" fill="#4fc3f7" stroke="#171a21" stroke-width="2"/><text x="786" y="194.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">2</text>
+<text x="806" y="194" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">Stick</text>
+<text x="806" y="215" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">left / right: turn</text>
+<text x="806" y="236" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">up: secondary fire, down: flashlight</text>
+<text x="806" y="257" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">in menus: scroll</text>
+<text x="806" y="278" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">press: weapon menu, or right click</text>
+<rect x="764" y="294" width="296" height="55" rx="10" fill="#222733"/>
+<circle cx="786" cy="315" r="12" fill="#81c784" stroke="#171a21" stroke-width="2"/><text x="786" y="320.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">3</text>
+<text x="806" y="320" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">A</text>
+<text x="806" y="341" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">jump</text>
+<rect x="764" y="357" width="296" height="97" rx="10" fill="#222733"/>
+<circle cx="786" cy="378" r="12" fill="#ffd54f" stroke="#171a21" stroke-width="2"/><text x="786" y="383.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">4</text>
+<text x="806" y="383" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">B</text>
+<text x="806" y="404" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">tap: main menu</text>
+<text x="806" y="425" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">tap twice: last weapon</text>
+<text x="806" y="446" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">hold: quick menu</text>
+<rect x="764" y="462" width="296" height="76" rx="10" fill="#222733"/>
+<circle cx="786" cy="483" r="12" fill="#f48fb1" stroke="#171a21" stroke-width="2"/><text x="786" y="488.5" font-size="15" fill="#15181f" font-weight="700" text-anchor="middle">5</text>
+<text x="806" y="488" font-size="17" fill="#f0f2f7" font-weight="700" text-anchor="start">Grip</text>
+<text x="806" y="509" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">pick up, use, move menus</text>
+<text x="806" y="530" font-size="15.5" fill="#a9b3c7" font-weight="400" text-anchor="start">physics gun: freeze</text>
+<text x="540" y="564" font-size="15" fill="#a9b3c7" font-weight="400" text-anchor="middle">Trigger and grip are on the other side, under your fingers.</text>
+</svg>
