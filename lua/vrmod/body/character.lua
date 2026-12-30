@@ -51,6 +51,7 @@ if CLIENT then
 	
 	session.openHandAngles = session.defaultOpenHandAngles
 	session.closedHandAngles = session.defaultClosedHandAngles
+	local trackedOpenHandAngles, trackedClosedHandAngles = session.defaultOpenHandAngles, session.defaultClosedHandAngles
 	
 	----------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -305,6 +306,49 @@ if CLIENT then
 	
 	
 	
+	--Some controllers have no finger tracking and report nonsense, always the same. Their fingers stay straight.
+	--Controllers that have it can report nonsense too for a moment after starting, so wait before giving up on
+	--them, and take the fingers back as soon as there is a good value.
+	local function FingersValid(skeleton)
+		local curls = skeleton and skeleton.fingerCurls
+		if not curls then return false end
+		for k,v in pairs(curls) do
+			if not (v >= -0.01 and v <= 1.01) or (k==3 and v == 0.75) then return false end --"not" because of nan
+		end
+		return true
+	end
+	
+	local function SetFingersStraight(straight)
+		session.defaultOpenHandAngles = straight and session.zeroHandAngles or trackedOpenHandAngles
+		session.defaultClosedHandAngles = straight and session.zeroHandAngles or trackedClosedHandAngles
+		session.openHandAngles = session.defaultOpenHandAngles
+		session.closedHandAngles = session.defaultClosedHandAngles
+		local held = session.currentvmi and session.currentvmi.closedHandAngles --the weapon holds the right hand's fingers
+		if session.usingWorldModels then held = session.zeroHandAngles end
+		if held and not straight then
+			vrmod.SetRightHandOpenFingerAngles(held)
+			vrmod.SetRightHandClosedFingerAngles(held)
+		end
+	end
+	
+	local function ValidateFingerTracking()
+		local bad, straight = 0, false
+		timer.Create("vrutil_timer_validatefingertracking",0.1,0,function()
+			local left, right = session.tracking.pose_lefthand, session.tracking.pose_righthand
+			if not left or not right or left.simulatedPos ~= nil or right.simulatedPos ~= nil then return end
+			if FingersValid(session.input.skeleton_lefthand) and FingersValid(session.input.skeleton_righthand) then
+				timer.Remove("vrutil_timer_validatefingertracking")
+				if straight then SetFingersStraight(false) end
+				return
+			end
+			bad = bad + 1
+			if bad == 30 then
+				straight = true
+				SetFingersStraight(true)
+			end
+		end)
+	end
+	
 	local function CharacterInit(ply)
 		local pmname = session.GetPlayerModel(ply)
 		if characterInfo[ply] and characterInfo[ply].modelName == pmname then
@@ -312,22 +356,7 @@ if CLIENT then
 		end
 		
 		if ply == LocalPlayer() then
-			timer.Create("vrutil_timer_validatefingertracking",0.1,0,function()
-				if session.tracking.pose_lefthand and session.tracking.pose_righthand and session.tracking.pose_lefthand.simulatedPos == nil and session.tracking.pose_righthand.simulatedPos == nil then
-					timer.Remove("vrutil_timer_validatefingertracking")
-					for i = 1,2 do
-						for k,v in pairs(i==1 and session.input.skeleton_lefthand.fingerCurls or session.input.skeleton_righthand.fingerCurls) do
-							if v < 0 or v > 1 or (k==3 and v == 0.75) then
-								session.defaultOpenHandAngles = session.zeroHandAngles
-								session.defaultClosedHandAngles = session.zeroHandAngles
-								session.openHandAngles = session.zeroHandAngles
-								session.closedHandAngles = session.zeroHandAngles
-								break
-							end
-						end
-					end
-				end
-			end)
+			ValidateFingerTracking()
 		end
 		
 		local charinfo = {

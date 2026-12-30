@@ -49,6 +49,43 @@ test("fingers follow the curl values", function(t)
 	far(open, closed, 40, "finger did not move")
 end)
 
+test("nonsense finger values for a moment don't turn the fingers off", function(t)
+	local w = t:world()
+	local a = H.players(w, "alice")
+	local function bend(c)
+		for i = 1, 5 do a.vr.input.skeleton_lefthand.fingerCurls[i] = c end w:step(20)
+		local hp, ha = H.bone(a, a.ed, "lhand") local fp, fa = H.bone(a, a.ed, "lfinger")
+		return select(2, H.G.WorldToLocal(fp, fa, hp, ha))
+	end
+	local curls = a.vr.input.skeleton_lefthand.fingerCurls
+	curls[1] = 5 curls[3] = 0.75 H.startVR(a) H.settle(w)
+	far(bend(0), bend(1), 40, "off after a moment of nonsense")
+end)
+
+test("fingers stay straight without finger tracking, and come back with it", function(t)
+	local w = t:world()
+	local a = H.players(w, "alice")
+	local curls = a.vr.input.skeleton_lefthand.fingerCurls
+	local function finger()
+		local hp, ha = H.bone(a, a.ed, "lhand") local fp, fa = H.bone(a, a.ed, "lfinger")
+		return select(2, H.G.WorldToLocal(fp, fa, hp, ha))
+	end
+	curls[3] = 0.75 H.startVR(a) H.settle(w)
+	for i = 1, 60 do w:step(20) end
+	curls[2] = 0 w:step(20) local open = finger() curls[2] = 1 w:step(20) near(open, finger(), 0.5)
+	curls[3] = 0.5 w:step(40)
+	curls[2] = 0 w:step(20) open = finger() curls[2] = 1 w:step(20) far(open, finger(), 40, "fingers didn't come back")
+end)
+
+test("vrmod_stop and vrmod_exit both leave VR", function(t)
+	local w = t:world()
+	local a = H.players(w, "alice")
+	for _, command in ipairs { "vrmod_stop", "vrmod_exit" } do
+		H.startVR(a) H.settle(w) ok(a.vr.running, "not in VR")
+		a.env.RunConsoleCommand(command) w:step(5) ok(not a.vr.running, command .. " doesn't leave VR")
+	end
+end)
+
 test("render position is restored and non-VR players are untouched", function(t)
 	local w = t:world()
 	local a, b, c = H.players(w, "alice", "bob", "carol")

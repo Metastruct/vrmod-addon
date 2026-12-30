@@ -138,4 +138,6 @@ A voice and a sign on your left explain it. To cancel, walk away or use the menu
 - **The menu button is somewhere else in vehicles:** press the right stick.
 - **The stick doesn't fire or switch the flashlight** while you point at a menu or hold something with the physics gun. It scrolls or moves the object then.
 - **A tap opened the weapon menu and nothing was chosen.** That is on purpose, see [weapon menu](#weapon-menu).
+- **The right controller is off or its battery is empty.** The menu button is on it, so the menu can't be opened in VR.
+  Enter `vrmod` in the console on the desktop for the settings, or `vrmod_stop` to leave VR.
 - **You changed the bindings in SteamVR.** Then your own ones count, and this page doesn't show them.

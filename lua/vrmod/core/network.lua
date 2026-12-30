@@ -49,6 +49,10 @@ local function clearTrackers(frame)
 	frame.rightfootPos, frame.rightfootAng = nil, nil
 end
 
+local function curl(value) --sent as 7 bits, and controllers can report a bit more or less than 0 to 1, or nonsense
+	return value > 0 and (value < 1 and value or 1) or 0
+end
+
 local function buildClientFrame(relative, frame) --the frame argument is an optional table to reuse
 
 	local ply = LocalPlayer()
@@ -65,16 +69,16 @@ local function buildClientFrame(relative, frame) --the frame argument is an opti
 	frame.lefthandAng	= leftHand.ang
 	frame.righthandPos	= rightHand.pos
 	frame.righthandAng	= rightHand.ang
-	frame.finger1		= leftCurls[1]
-	frame.finger2		= leftCurls[2]
-	frame.finger3		= leftCurls[3]
-	frame.finger4		= leftCurls[4]
-	frame.finger5		= leftCurls[5]
-	frame.finger6		= rightCurls[1]
-	frame.finger7		= rightCurls[2]
-	frame.finger8		= rightCurls[3]
-	frame.finger9		= rightCurls[4]
-	frame.finger10		= rightCurls[5]
+	frame.finger1		= curl(leftCurls[1])
+	frame.finger2		= curl(leftCurls[2])
+	frame.finger3		= curl(leftCurls[3])
+	frame.finger4		= curl(leftCurls[4])
+	frame.finger5		= curl(leftCurls[5])
+	frame.finger6		= curl(rightCurls[1])
+	frame.finger7		= curl(rightCurls[2])
+	frame.finger8		= curl(rightCurls[3])
+	frame.finger9		= curl(rightCurls[4])
+	frame.finger10		= curl(rightCurls[5])
 	
 	if session.sixPoints then
 		frame.waistPos		= tracking.pose_waist.pos

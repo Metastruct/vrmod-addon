@@ -154,10 +154,12 @@ if CLIENT then
 		end)
 	end )
 	
-	concommand.Add( "vrmod_exit", function( ply, cmd, args )
+	local function stopCommand()
 		timer.Remove("vrmod_start")
 		VRUtilClientExit()
-	end )
+	end
+	concommand.Add( "vrmod_exit", stopCommand )
+	concommand.Add( "vrmod_stop", stopCommand )
 	
 	concommand.Add( "vrmod_reset", function( ply, cmd, args )
 		for k,v in pairs(vrmod.GetConvars()) do
@@ -433,6 +435,7 @@ if CLIENT then
 		if not ok or result == false then
 			VRMOD_Shutdown()
 			print("VRMod failed to start: "..(ok and "vr init failed" or tostring(result)))
+			print(system.IsLinux() and "Start SteamVR or Monado and turn on the headset, then enter vrmod_start again." or "Start SteamVR and turn on the headset, then enter vrmod_start again.")
 			return
 		end
 		

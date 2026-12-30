@@ -22,6 +22,11 @@ It is not on the Steam Workshop. For now it is maintained for Metastruct, and ot
    The addon also runs with the older VRMod modules from version 20 on, but without the things marked with * below.
 2. **This addon:** put it into `garrysmod/addons/vrmod-addon`, on the server too. Don't use it together with another VRMod.
 3. Start SteamVR (or Monado on Linux), join a game and enter `vrmod_start` in the console.
+   The headset only shows the game after that. `vrmod_stop` (or `vrmod_exit`) leaves VR again.
+
+> [!IMPORTANT]
+> **With Monado:** enter `vrmod_stop` before you stop Monado, otherwise the game crashes. That happens in xrizer, not in VRMod.
+> After starting Monado again, restart the game too.
 
 > [!TIP]
 > **On Linux, use [Monado](https://vronlinux.org/docs/fossvr/monado/) instead of SteamVR for the lowest lag.** It is a free replacement for SteamVR, and [xrizer](https://vronlinux.org/docs/fossvr/xrizer/) lets
