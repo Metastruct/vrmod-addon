@@ -33,20 +33,10 @@ The buttons and menus are explained in [Controls and menus](CONTROLS.md).
 [Monado](https://vronlinux.org/docs/fossvr/monado/) replaces SteamVR and has less lag: with our Valve Index, turning the head lagged noticeably in SteamVR and not in Monado.
 Games made for SteamVR also need [xrizer](https://vronlinux.org/docs/fossvr/xrizer/) to run on it. The [guide on vronlinux.org](https://vronlinux.org/docs/fossvr/) explains how to set up both and which headsets work.
 
-1. Close SteamVR.
-2. **Turn on the headset, controllers and trackers, then start Monado**, for example with Start in [Envision](https://vronlinux.org/docs/fossvr/envision/).
-   Monado only finds what is on when it starts.
-3. Tell the game to use Monado and xrizer. In Steam, right click on the game, Properties, Launch Options:
-   ```
-   VR_OVERRIDE=/path/to/xrizer PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES=1 PRESSURE_VESSEL_FILESYSTEMS_RW=$XDG_RUNTIME_DIR/monado_comp_ipc %command%
-   ```
-   Put the folder of your xrizer there. It has to be in your home folder. Remove the line again to use SteamVR.
-   We start the game with a script that sets the same things, and have not tried this line in Steam.
-   If VR doesn't start, see the guides for [Monado](https://vronlinux.org/docs/fossvr/monado/#steam-and-openvr-apps) and [xrizer](https://github.com/Supreeeme/xrizer#steam-linux-runtime).
-4. Start the game from Steam and continue with joining a server, as above.
+**[How to set it up and start the game](https://github.com/Metastruct/vrmod#linux-with-monado)** is explained with the module, which has a small program for it.
 
-Enter `vrmod_stop` (older versions: `vrmod_exit`) before you stop Monado, otherwise the game crashes. That happens in xrizer, not in VRMod.
-After starting Monado again, or to add a controller you turned on later, stop the game, start Monado again, then the game.
+- Turn on the headset, both controllers and the trackers **before** you start Monado. It only finds what is on when it starts.
+- Enter `vrmod_stop` (older versions: `vrmod_exit`) before you stop Monado, otherwise the game crashes. That happens in xrizer, not in VRMod.
 
 ## Installing
 
