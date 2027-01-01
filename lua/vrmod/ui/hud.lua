@@ -32,9 +32,14 @@ local function CurvedPlane(w,h,segments,degrees, matrix)
 	return mesh
 end
 
-local rt = GetRenderTarget("vrmod_hud", 1366, 768, false)
-local mat = Material("!vrmod_hud")
-mat = not mat:IsError() and mat or CreateMaterial("vrmod_hud", "UnlitGeneric",{ ["$basetexture"] = rt:GetName(), ["$translucent"] = 1 })
+local rt, mat
+--only once the hud is used: it takes 8 MB of video memory, also for everyone without vr
+local function CreatePicture()
+	if rt then return end
+	rt = GetRenderTarget("vrmod_hud", 1366, 768, false)
+	mat = Material("!vrmod_hud")
+	mat = not mat:IsError() and mat or CreateMaterial("vrmod_hud", "UnlitGeneric",{ ["$basetexture"] = rt:GetName(), ["$translucent"] = 1 })
+end
 		
 local hudMeshes = {}
 local hudMesh = nil
@@ -52,6 +57,7 @@ end
 local function AddHUD()
 	RemoveHUD()
 	if not session.active or not convarValues.vrmod_hud then return end
+	CreatePicture()
 	local mtx = Matrix()
 	mtx:Translate(Vector(0,0,768*convarValues.vrmod_hudscale/2))
 	mtx:Rotate(Angle(0,-90,-90))

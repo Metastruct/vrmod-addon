@@ -54,9 +54,14 @@ local maxTan = 5 --from the side the picture would need an endless field of view
 local zeroVec, fullTone = Vector(0,0,0), Vector(1,1,1)
 local cameraAng = Angle(-90,-90,0) --looks out of the mirror, relative to its angle
 
-local rt = GetRenderTarget("vrmod_rt_mirror", pictureWidth, pictureHeight, false)
-local material = CreateMaterial("vrmod_mat_mirror", "UnlitGeneric", { ["$basetexture"] = rt:GetName(), ["$translucent"] = 1, ["$nocull"] = 1 })
-local worldMaterial = CreateMaterial("vrmod_mat_mirror_world", "UnlitGeneric", { ["$basetexture"] = rt:GetName(), ["$nocull"] = 1 }) --alpha means nothing there
+local rt, material, worldMaterial
+--only once a mirror is opened: the picture takes 16 MB of video memory, also for everyone without vr
+local function CreatePicture()
+	if rt then return end
+	rt = GetRenderTarget("vrmod_rt_mirror", pictureWidth, pictureHeight, false)
+	material = CreateMaterial("vrmod_mat_mirror", "UnlitGeneric", { ["$basetexture"] = rt:GetName(), ["$translucent"] = 1, ["$nocull"] = 1 })
+	worldMaterial = CreateMaterial("vrmod_mat_mirror_world", "UnlitGeneric", { ["$basetexture"] = rt:GetName(), ["$nocull"] = 1 }) --alpha means nothing there
+end
 
 local mirror, mirrorMenu = nil, nil
 local replaced = false
@@ -333,6 +338,7 @@ function vrmod.OpenMirror()
 		replaced = true
 		return
 	end
+	CreatePicture()
 	local panel = CreatePanel()
 	local scale = (settings.vrmod_mirror_size or 44)/panelHeight
 	mirror = { back = Color(25,28,36,170), frame = Color(200,205,215) }
